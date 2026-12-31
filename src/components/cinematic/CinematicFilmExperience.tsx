@@ -868,7 +868,7 @@ export function CinematicFilmExperience() {
                 );
               })()}
 
-              {/* v1.1 TurbofanGuard -> ReadLips v1 Proof (Mechanical Blade Tips -> Facial Lip Landmarks) */}
+              {/* v1.1 TurbofanGuard -> ReadLips v2 Proof (Precision Aerospace Landmarks -> Sculpted Lips) */}
               {(() => {
                 const idxF = projectStageProgress * PORTFOLIO.projects.length;
                 const bridgePreload = idxF >= 3.35 && idxF <= 4.45;
@@ -876,8 +876,8 @@ export function CinematicFilmExperience() {
                 const bridgeProgress = clamp01((idxF - 3.88) / (4.12 - 3.88));
                 return (
                   <TransitionBridgeOverlay
-                    key="/bridges/turbofan-readlips-v1"
-                    basePath="/bridges/turbofan-readlips-v1"
+                    key="/bridges/turbofan-readlips-v2"
+                    basePath="/bridges/turbofan-readlips-v2"
                     frameCount={90}
                     progress={bridgeProgress}
                     visible={bridgeVisible}
