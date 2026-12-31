@@ -839,21 +839,23 @@ export function UnifiedProjectStage({ stageProgress, active }: UnifiedStageProps
           if (blHospZones.wait) blHospZones.wait.scale.y = Math.max(0.02, easeOutBack(clamp01((qProg - 0.05) / 0.18)));
           if (blHospZones.bays) blHospZones.bays.scale.y = Math.max(0.02, easeOutBack(clamp01((qProg - 0.10) / 0.20)));
 
-          // Gentle living motion on sculpted patient avatars
+          // Sculpted patients actively patrol forward across the OPD corridor tied to chapter progress
           blPatients.forEach((pNode, pi) => {
-            pNode.position.y = blPatientBaseY[pi] + Math.abs(Math.sin(t * 2.8 + pi * 0.9)) * 0.035;
+            const stride = Math.sin(qProg * Math.PI * 10 + pi * 1.4);
+            pNode.position.y = blPatientBaseY[pi] + Math.abs(stride) * 0.042;
+            pNode.rotation.z = stride * 0.05;
           });
 
-          // 6-Beat QueueFree Camera Direction:
-          // Establish overview -> follow QR check-in -> highlight token board -> corridor follow -> active OPD-02 bay
-          const baseDist = (blHospRadius / Math.sin(minFov / 2)) * 0.90;
-          const kioskBeat = smoothstepFloat(0.16, 0.38, qProg);
-          const bayBeat = smoothstepFloat(0.56, 0.88, qProg);
-          const dist = lerp(lerp(baseDist * 1.0, baseDist * 0.72, kioskBeat), baseDist * 0.68, bayBeat);
+          // Immersive QueueFree Camera: overview -> low-angle QR check-in -> corridor glide -> active OPD-02 bay
+          targetFov = 34 - Math.sin(qProg * Math.PI) * 5.0;
+          const baseDist = (blHospRadius / Math.sin(minFov / 2)) * 0.86;
+          const kioskBeat = smoothstepFloat(0.14, 0.38, qProg);
+          const bayBeat = smoothstepFloat(0.54, 0.88, qProg);
+          const dist = lerp(lerp(baseDist * 0.98, baseDist * 0.62, kioskBeat), baseDist * 0.58, bayBeat);
           const dir = new THREE.Vector3(
-            lerp(lerp(0.62, -0.52, kioskBeat), 0.74, bayBeat),
-            lerp(lerp(0.56, 0.34, kioskBeat), 0.30, bayBeat),
-            lerp(lerp(0.68, 0.78, kioskBeat), 0.58, bayBeat)
+            lerp(lerp(0.58, -0.48, kioskBeat), 0.72, bayBeat),
+            lerp(lerp(0.52, 0.24, kioskBeat), 0.22, bayBeat),
+            lerp(lerp(0.68, 0.76, kioskBeat), 0.56, bayBeat)
           ).normalize();
           camGoalPos.copy(blHospCenter).addScaledVector(dir, dist);
           camGoalLook.set(
@@ -963,9 +965,11 @@ export function UnifiedProjectStage({ stageProgress, active }: UnifiedStageProps
             airflowPts.rotation.set(-Math.PI * 0.5, 0, 0);
           }
 
+          // Anticipation spool-up: rotors visibly accelerate before axial cutaway opens
+          const spoolFactor = 0.35 + smoothstepFloat(0.04, 0.32, cp) * 1.45;
           blTurboStages.forEach((st) => {
             if (st.spinSpeed !== 0) {
-              st.node.rotation.y = t * st.spinSpeed;
+              st.node.rotation.y = t * st.spinSpeed * spoolFactor;
             }
             st.node.position.y = st.basePos.y + explodeCurve * st.explodeZ;
           });
@@ -1045,14 +1049,15 @@ export function UnifiedProjectStage({ stageProgress, active }: UnifiedStageProps
           camGoalLook.set(engCenter.x, engCenter.y, engCenter.z - cp * 0.12);
         }
       } else if (chapIdx === 4 && blReadLips) {
-        // 05 · READLIPSPROJECT (Dark graphite film-noir sculpture + speaking jaw + unobstructed forehead framing)
+        // 05 · READLIPSPROJECT (Scroll-coupled speaking jaw + subtle nod + sweeping rim light carving lip ROI)
         blReadLips.root.visible = true;
-        accentLight.position.set(1.8, -0.1, 1.2);
+        accentLight.position.set(lerp(-1.9, 2.1, smoothstepFloat(0.1, 0.85, lp)), -0.1, 1.35);
         const jaw = blReadLips.refs.HEAD_Jaw;
         if (jaw && blReadLips.basePos.HEAD_Jaw) {
-          const speak = Math.max(0, Math.sin(t * 5.2)) * 0.085;
-          jaw.position.y = blReadLips.basePos.HEAD_Jaw.y - speak;
+          const speakWave = Math.abs(Math.sin(lp * Math.PI * 6 + t * 1.8));
+          jaw.position.y = blReadLips.basePos.HEAD_Jaw.y - speakWave * 0.11;
         }
+        blReadLips.root.rotation.x = Math.sin(lp * Math.PI * 2) * 0.045;
         const zoom = smoothstepFloat(0.26, 0.76, lp);
         const baseDist = (blReadLips.radius / Math.sin(minFov / 2)) * 1.04;
         const dist = lerp(baseDist * 1.02, baseDist * 0.68, zoom);
@@ -1065,14 +1070,21 @@ export function UnifiedProjectStage({ stageProgress, active }: UnifiedStageProps
         );
         camGoalLook.set(blReadLips.center.x, ty, blReadLips.center.z + 0.28);
       } else if (chapIdx === 5 && blFoodBiz) {
-        // 06 · FOODBIZ AI (Miniature cloud-kitchen diorama + sequential FSSAI regulatory tier elevation)
+        // 06 · FOODBIZ AI (Sequential FSSAI tier elevation with elastic settle + warm-to-cyan decision light shift)
         blFoodBiz.root.visible = true;
-        accentLight.position.set(0.0, 2.2, 0.8);
+        const decideShift = smoothstepFloat(0.28, 0.78, lp);
+        accentLight.position.set(lerp(-1.1, 1.1, decideShift), 2.1, 0.85);
+        accentLight.color.lerp(tmpAccCol.setHex(decideShift > 0.5 ? 0x38bdf8 : 0xff8c42), 0.12);
+        const easeOutBackNode = (x: number) => {
+          const c = 1.65;
+          return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2);
+        };
         ["NODE_Basic", "NODE_State", "NODE_Central"].forEach((nm, i) => {
           const nd = blFoodBiz?.refs[nm];
           if (nd && blFoodBiz?.basePos[nm]) {
-            const tierLift = smoothstepFloat(0.12 + i * 0.16, 0.34 + i * 0.16, lp);
-            nd.position.y = blFoodBiz.basePos[nm].y + tierLift * (0.22 + i * 0.09) + Math.sin(t * 2.0 + i * 1.1) * 0.04;
+            const tierLift = easeOutBackNode(clamp01((lp - (0.10 + i * 0.16)) / 0.24));
+            nd.position.y = blFoodBiz.basePos[nm].y + tierLift * (0.28 + i * 0.12) + Math.sin(t * 2.0 + i * 1.1) * 0.03;
+            nd.scale.setScalar(0.88 + tierLift * 0.18);
           }
         });
         const baseDist = (blFoodBiz.radius / Math.sin(minFov / 2)) * 0.94;
