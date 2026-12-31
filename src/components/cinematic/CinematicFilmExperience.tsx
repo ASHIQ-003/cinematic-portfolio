@@ -689,7 +689,7 @@ export function CinematicFilmExperience() {
             />
             <span
               ref={travelerRef}
-              className="absolute font-display text-[clamp(3.2rem,14.5vw,13rem)] leading-none font-extrabold tracking-[-0.05em] text-[#ff3b1d] uppercase opacity-0"
+              className="absolute font-display text-[clamp(3.2rem,14.5vw,13rem)] leading-none font-extrabold tracking-[-0.05em] text-[#ff3b1d] uppercase opacity-0 [text-shadow:0_0_32px_rgba(255,59,29,0.78)]"
             >
               I
             </span>
@@ -809,34 +809,52 @@ export function CinematicFilmExperience() {
             />
           </div>
 
-          {/* SCENE 2: Engineering Mind Intro */}
+          {/* SCENE 2: Engineering Mind — Borderless Cinematic Bridge (Vision -> Neural Manifold -> QueueFree) */}
           {mindIntroOpacity > 0.01 && (
             <div
-              className="site-container pointer-events-none relative z-[12] flex items-center"
+              className="pointer-events-none fixed inset-0 z-[12] flex items-center"
               style={{
                 opacity: mindIntroOpacity,
-                transform: `translate3d(${mindIntroX}px, 0, 0)`,
+                background:
+                  "linear-gradient(90deg, rgba(4,4,6,0.92) 0%, rgba(4,4,6,0.58) 42%, rgba(4,4,6,0.0) 76%)",
               }}
             >
-              <div className="pointer-events-auto max-w-md rounded-[8px] border border-white/[0.14] bg-black/96 p-6 sm:p-8">
-                <p className="font-mono text-[10px] tracking-[0.18em] text-[#ff3b1d] uppercase">
-                  SCENE 02 // ENGINEERING MIND → NEURAL MANIFOLD
-                </p>
-                <h2 className="text-metallic mt-2 font-display text-4xl font-extrabold sm:text-5xl">
-                  {PORTFOLIO.intro.heading}
-                </h2>
-                <p className="mt-4 text-sm leading-relaxed text-zinc-200 sm:text-base">
-                  {PORTFOLIO.intro.statement}
-                </p>
-                <div className="mt-5 flex flex-wrap gap-2">
-                  {PORTFOLIO.stack.rowOne.slice(0, 6).map((s) => (
-                    <span
-                      key={s}
-                      className="rounded border border-white/15 bg-zinc-950 px-2.5 py-1 font-mono text-[10px] text-zinc-300 uppercase"
-                    >
-                      {s}
-                    </span>
-                  ))}
+              <div
+                className="site-container w-full"
+                style={{
+                  transform: `translate3d(${mindIntroX}px, 0, 0)`,
+                }}
+              >
+                <div className="relative max-w-xl pl-5 sm:pl-7">
+                  {/* Signature Vermilion I Vertical Axis */}
+                  <span
+                    aria-hidden="true"
+                    className="absolute top-1 bottom-1 left-0 w-[3px] bg-[#ff3b1d]"
+                    style={{
+                      boxShadow: "0 0 22px rgba(255,59,29,0.85)",
+                      transform: `scaleY(${mindIntroOpacity})`,
+                    }}
+                  />
+                  <p className="font-mono text-[10px] font-semibold tracking-[0.22em] text-[#ff3b1d] uppercase">
+                    03 / FROM MIND TO SYSTEMS
+                  </p>
+                  <h2 className="text-metallic mt-2 font-display text-4xl leading-[0.94] font-extrabold tracking-tight uppercase sm:text-6xl">
+                    {PORTFOLIO.intro.heading}
+                  </h2>
+                  <p className="mt-4 max-w-md text-sm leading-relaxed text-zinc-200 sm:text-base">
+                    {PORTFOLIO.intro.statement}
+                  </p>
+                  {/* Motivated horizon beam wiping forward into QueueFree */}
+                  <div
+                    className="mt-6 h-[1px] w-full max-w-xs bg-gradient-to-r from-[#ff3b1d] via-white/60 to-transparent"
+                    style={{
+                      transformOrigin: "left center",
+                      transform: `scaleX(${mindIntroOpacity})`,
+                    }}
+                  />
+                  <p className="mt-3 font-mono text-[9px] tracking-[0.18em] text-zinc-400 uppercase">
+                    NEXT → QUEUEFREE TECHNOLOGIES · LIVE OPD ROUTING
+                  </p>
                 </div>
               </div>
             </div>
@@ -1060,36 +1078,56 @@ export function CinematicFilmExperience() {
                 pointerEvents: finaleOpacity > 0.45 ? "auto" : "none",
               }}
             >
-              <div className="relative w-full pl-5 sm:pl-8">
+              {/* Symmetric Hairline Horizon Convergence framing the Closing Signature */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none fixed inset-x-0 top-[20%] h-[1px] bg-gradient-to-r from-transparent via-white/25 to-transparent"
+                style={{
+                  transform: `scaleX(${0.2 + finaleOpacity * 0.8})`,
+                  opacity: finaleOpacity,
+                }}
+              />
+              <div
+                aria-hidden="true"
+                className="pointer-events-none fixed inset-x-0 bottom-[16%] h-[1px] bg-gradient-to-r from-transparent via-white/25 to-transparent"
+                style={{
+                  transform: `scaleX(${0.2 + finaleOpacity * 0.8})`,
+                  opacity: finaleOpacity,
+                }}
+              />
+
+              <div className="relative w-full pl-5 sm:pl-9">
                 {/* Animated Signature Vermilion I Monogram Reconstruction (crossbars + axis converge on entry) */}
                 <span
                   aria-hidden="true"
-                  className="absolute top-0 left-0 h-[2px] w-10 bg-[#ff3b1d]"
+                  className="absolute top-0 left-0 h-[2px] w-12 bg-[#ff3b1d]"
                   style={{
                     opacity: finaleOpacity,
-                    transform: `translate3d(${(1 - finaleOpacity) * -28}px, 0, 0) scaleX(${0.2 + finaleOpacity * 0.8})`,
+                    transform: `translate3d(${(1 - finaleOpacity) * -32}px, 0, 0) scaleX(${0.2 + finaleOpacity * 0.8})`,
                     transformOrigin: "left center",
+                    boxShadow: "0 0 18px rgba(255,59,29,0.7)",
                   }}
                 />
                 <span
                   aria-hidden="true"
-                  className="absolute bottom-0 left-0 h-[2px] w-10 bg-[#ff3b1d]"
+                  className="absolute bottom-0 left-0 h-[2px] w-12 bg-[#ff3b1d]"
                   style={{
                     opacity: finaleOpacity,
-                    transform: `translate3d(${(1 - finaleOpacity) * -28}px, 0, 0) scaleX(${0.2 + finaleOpacity * 0.8})`,
+                    transform: `translate3d(${(1 - finaleOpacity) * -32}px, 0, 0) scaleX(${0.2 + finaleOpacity * 0.8})`,
                     transformOrigin: "left center",
+                    boxShadow: "0 0 18px rgba(255,59,29,0.7)",
                   }}
                 />
                 <span
                   aria-hidden="true"
-                  className="absolute top-0 bottom-0 left-0 w-[3px] bg-[#ff3b1d]"
+                  className="absolute top-0 bottom-0 left-0 w-[4px] bg-[#ff3b1d]"
                   style={{
-                    boxShadow: "0 0 28px rgba(255,59,29,0.85)",
-                    transform: `scaleY(${0.1 + finaleOpacity * 0.9})`,
+                    boxShadow: "0 0 32px rgba(255,59,29,0.9)",
+                    transform: `scaleY(${0.08 + finaleOpacity * 0.92})`,
                     transformOrigin: "center",
                   }}
                 />
-                <p className="font-mono text-[10px] tracking-[0.2em] text-[#ff3b1d] uppercase">
+                <p className="font-mono text-[10px] tracking-[0.22em] text-[#ff3b1d] uppercase">
                   ASH<span className="font-bold text-white">I</span>Q RAHMAN S. · I QUESTION. I ENGINEER. I BUILD.
                 </p>
                 <h2 className="text-metallic mt-3 font-display text-[clamp(2.6rem,8vw,6.8rem)] leading-[0.9] font-extrabold tracking-tight uppercase">

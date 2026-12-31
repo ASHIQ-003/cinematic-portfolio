@@ -112,12 +112,12 @@ export function getPlaybackRate(
 
 export function getTotalDurationLabel(mode: PlaybackMode): string {
   const totalSec = PLAYBACK_SEGMENTS.reduce(
-    (sum, s) => sum + (s.autoPauseOnEnter ? 0 : s.durationSec[mode]),
+    (sum, s) => sum + s.durationSec[mode],
     0
   );
   const m = Math.floor(totalSec / 60);
   const s = totalSec % 60;
-  return `${m}:${String(s).padStart(2, "0")}`;
+  return `~${m}:${String(s).padStart(2, "0")}`;
 }
 
 /** Estimate comfortable reading duration (in seconds) at 160 WPM + visual inspection buffer. */
