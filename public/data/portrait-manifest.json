@@ -1,0 +1,13 @@
+{
+  "count": 105000,
+  "bytesPerParticle": 8,
+  "format": "int16(x,y,z)_uint8(lum,rand)",
+  "aspect": 1.0388,
+  "source": "assets/personal/portrait.webp",
+  "binarySizeBytes": 840000,
+  "tiers": {
+    "mobile": 28000,
+    "tablet": 56000,
+    "desktop": 105000
+  }
+}
