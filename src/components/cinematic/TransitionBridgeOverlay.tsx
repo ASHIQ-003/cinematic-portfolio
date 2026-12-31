@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 
 interface TransitionBridgeOverlayProps {
-  /** Base folder inside /public, e.g. "/bridges/parityx-loantrack" */
+  /** Versioned base folder inside /public, e.g. "/bridges/parityx-loantrack-v3" */
   basePath: string;
   /** Number of rendered WebP frames (frame_0000.webp .. frame_{N-1}.webp) */
   frameCount?: number;
@@ -31,6 +31,16 @@ export function TransitionBridgeOverlay({
   const progRef = useRef(progress);
   progRef.current = progress;
   const [hasFrame, setHasFrame] = useState(false);
+
+  // Immediately reset displayed state whenever the versioned sequence path changes
+  useEffect(() => {
+    setHasFrame(false);
+    const canvas = canvasRef.current;
+    const ctx = canvas?.getContext("2d");
+    if (canvas && ctx) {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }
+  }, [basePath, frameCount]);
 
   useEffect(() => {
     if (!preload) return;

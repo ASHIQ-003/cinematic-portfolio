@@ -857,7 +857,8 @@ export function CinematicFilmExperience() {
                 const bridgeProgress = clamp01((idxF - 1.88) / (2.12 - 1.88));
                 return (
                   <TransitionBridgeOverlay
-                    basePath="/bridges/parityx-loantrack"
+                    key="/bridges/parityx-loantrack-v3"
+                    basePath="/bridges/parityx-loantrack-v3"
                     frameCount={60}
                     progress={bridgeProgress}
                     visible={bridgeVisible}

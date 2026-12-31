@@ -1227,21 +1227,24 @@ export function UnifiedProjectStage({ stageProgress, active }: UnifiedStageProps
         camInitialized = true;
       } else {
         // Apply unique per-seam directional push/axis matching so consecutive chapters feel physically continuous
-        if (seamOut > 0.005 && chapIdx < 6) {
-          if (chapIdx === 0) camGoalPos.y -= seamOut * 1.4; // QueueFree dives down into desk plane
-          if (chapIdx === 1) camGoalPos.x += seamOut * 1.6; // ParityX wipes right into LoanTrack flatbed
-          if (chapIdx === 2) { camGoalPos.y -= seamOut * 0.9; camGoalPos.z -= seamOut * 1.1; } // LoanTrack drops low into Turbine intake
-          if (chapIdx === 3) camGoalPos.z -= seamOut * 1.8; // Turbofan pushes through circular exhaust -> ReadLips
-          if (chapIdx === 4) camGoalPos.y += seamOut * 1.4; // ReadLips lifts upward into FoodBiz kitchen
-          if (chapIdx === 5) camGoalPos.y += seamOut * 2.1; // FoodBiz climbs aerial into OrganBridge city
-        }
-        if (seamIn > 0.005 && chapIdx > 0) {
-          if (chapIdx === 1) camGoalPos.y += seamIn * 1.2; // ParityX rises from desk plane
-          if (chapIdx === 2) camGoalPos.x -= seamIn * 1.5; // LoanTrack enters from left matching ParityX momentum
-          if (chapIdx === 3) camGoalPos.z += seamIn * 1.4; // Turbofan reveals back from macro intake
-          if (chapIdx === 4) camGoalPos.z += seamIn * 1.3; // ReadLips pulls back from circular axis
-          if (chapIdx === 5) camGoalPos.y -= seamIn * 1.1; // FoodBiz settles from above
-          if (chapIdx === 6) camGoalPos.y += seamIn * 1.8; // OrganBridge descends from aerial overview
+        // (Disabled during calibrated Blender bridges so entry/exit handoffs remain locked 1:1 with zero lateral slide)
+        if (!inParityBridge && !inTurboToLips) {
+          if (seamOut > 0.005 && chapIdx < 6) {
+            if (chapIdx === 0) camGoalPos.y -= seamOut * 1.4; // QueueFree dives down into desk plane
+            if (chapIdx === 1) camGoalPos.x += seamOut * 1.6; // ParityX wipes right into LoanTrack flatbed
+            if (chapIdx === 2) { camGoalPos.y -= seamOut * 0.9; camGoalPos.z -= seamOut * 1.1; } // LoanTrack drops low into Turbine intake
+            if (chapIdx === 3) camGoalPos.z -= seamOut * 1.8; // Turbofan pushes through circular exhaust -> ReadLips
+            if (chapIdx === 4) camGoalPos.y += seamOut * 1.4; // ReadLips lifts upward into FoodBiz kitchen
+            if (chapIdx === 5) camGoalPos.y += seamOut * 2.1; // FoodBiz climbs aerial into OrganBridge city
+          }
+          if (seamIn > 0.005 && chapIdx > 0) {
+            if (chapIdx === 1) camGoalPos.y += seamIn * 1.2; // ParityX rises from desk plane
+            if (chapIdx === 2) camGoalPos.x -= seamIn * 1.5; // LoanTrack enters from left matching ParityX momentum
+            if (chapIdx === 3) camGoalPos.z += seamIn * 1.4; // Turbofan reveals back from macro intake
+            if (chapIdx === 4) camGoalPos.z += seamIn * 1.3; // ReadLips pulls back from circular axis
+            if (chapIdx === 5) camGoalPos.y -= seamIn * 1.1; // FoodBiz settles from above
+            if (chapIdx === 6) camGoalPos.y += seamIn * 1.8; // OrganBridge descends from aerial overview
+          }
         }
         camera.position.lerp(camGoalPos, 0.12);
         camCurrLook.lerp(camGoalLook, 0.13);
