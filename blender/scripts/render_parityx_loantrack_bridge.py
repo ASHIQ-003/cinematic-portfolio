@@ -5,7 +5,7 @@ from mathutils import Vector
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 SOURCE_DIR = os.path.abspath(os.path.join(SCRIPT_DIR, "..", "source"))
-OUT_DIR = os.path.abspath(os.path.join(SCRIPT_DIR, "..", "renders", "bridge_parityx_loantrack_prod"))
+OUT_DIR = os.path.abspath(os.path.join(SCRIPT_DIR, "..", "renders", "bridge_parityx_loantrack_cal"))
 os.makedirs(OUT_DIR, exist_ok=True)
 
 
@@ -13,7 +13,7 @@ def clear_scene():
     bpy.ops.wm.read_factory_settings(use_empty=True)
 
 
-def configure_cycles(samples=32, width=1920, height=1080):
+def configure_cycles(samples=18, width=960, height=540):
     scene = bpy.context.scene
     scene.render.engine = "CYCLES"
     scene.cycles.device = "GPU"
@@ -27,7 +27,7 @@ def configure_cycles(samples=32, width=1920, height=1080):
         scene.cycles.device = "CPU"
     scene.cycles.samples = samples
     scene.cycles.use_adaptive_sampling = True
-    scene.cycles.adaptive_threshold = 0.02
+    scene.cycles.adaptive_threshold = 0.025
     scene.cycles.use_denoising = True
     try:
         scene.cycles.denoiser = "OPTIX"
@@ -42,9 +42,9 @@ def configure_cycles(samples=32, width=1920, height=1080):
         scene.view_settings.look = "AgX - Medium High Contrast"
     except Exception:
         pass
-    scene.view_settings.exposure = -0.36
+    scene.view_settings.exposure = -0.32
 
-    world = bpy.data.worlds.new("DocWorldProd")
+    world = bpy.data.worlds.new("CalWorld")
     scene.world = world
     world.use_nodes = True
     bg = world.node_tree.nodes.get("Background")
@@ -84,90 +84,94 @@ def ease_in_out_cubic(t):
     return 4 * t * t * t if t < 0.5 else 1 - pow(-2 * t + 2, 3) / 2
 
 
-def reduce_ocr_layer_opacity(loantrack_root):
-    # Prevent milky washed-out macro frame when camera sits close to LoanTrack invoice
-    for obj in loantrack_root.children_recursive:
-        if obj.type != "MESH":
-            continue
-        if "layer" in obj.name.lower() or "ocr" in obj.name.lower() or "glass" in obj.name.lower():
-            for slot in obj.material_slots:
-                mat = slot.material
-                if not mat or not mat.use_nodes:
-                    continue
-                bsdf = mat.node_tree.nodes.get("Principled BSDF")
-                if not bsdf:
-                    continue
-                if "Alpha" in bsdf.inputs:
-                    bsdf.inputs["Alpha"].default_value = min(bsdf.inputs["Alpha"].default_value, 0.22)
-                if "Roughness" in bsdf.inputs:
-                    bsdf.inputs["Roughness"].default_value = max(bsdf.inputs["Roughness"].default_value, 0.12)
+def is_ocr_glass(obj):
+    n = obj.name.lower()
+    return any(k in n for k in ("layer_", "ocr", "glass", "overlay", "pane"))
 
 
 def main():
     clear_scene()
-    configure_cycles(samples=32, width=1920, height=1080)
+    configure_cycles(samples=18, width=960, height=540)
 
     parity = append_blend("parityx_docs.blend", "ParityXRoot")
     loantrack = append_blend("loantrack_scanner.blend", "LoanTrackRoot")
-    reduce_ocr_layer_opacity(loantrack)
 
-    # Align ParityX highlighted Equation 3.2 red region precisely with LoanTrack red total/highlight region
+    # Exact calibrated anchors matching Three.js UnifiedProjectStage.tsx
     parity.location = (-1.15, 0.0, 0.0)
-    loantrack.location = (0.0, -0.26, 0.0)
+    loantrack.location = (0.0, -0.22, 0.0)
+
+    gantry_obj = bpy.data.objects.get("SCAN_Gantry")
+    gantry_base_y = gantry_obj.location.y if gantry_obj else 0.0
+    gantry_parts = [
+        o for o in loantrack.children_recursive
+        if o.name in ("SCAN_Gantry", "SCAN_Arm_L", "SCAN_Arm_R", "SCAN_Beam", "SCAN_Bridge")
+    ]
+    gantry_part_base_y = {o.name: o.location.y for o in gantry_parts}
 
     key = add_area("Key", (-3.2, -4.2, 6.2), (0, 0, 0.2), 780, 4.4, (0.97, 0.98, 1.0))
     add_area("Rim", (4.5, 3.0, 4.4), (0, 0, 0.2), 620, 3.6, (0.76, 0.88, 1.0))
-    add_area("SoftVerm", (0.2, -2.4, 1.6), (0, 0, 0.2), 85, 2.0, (1.0, 0.16, 0.06))
+    add_area("SoftVerm", (0.2, -2.4, 1.6), (0, 0, 0.2), 80, 2.0, (1.0, 0.16, 0.06))
 
+    # Exact vFov=34° @ 16:9 (36mm sensor width -> 20.25mm height -> lens = 33.1mm)
     cam_data = bpy.data.cameras.new("Cam")
-    cam_data.lens = 40
+    cam_data.sensor_fit = "HORIZONTAL"
+    cam_data.sensor_width = 36.0
+    cam_data.lens = 33.1
     cam = bpy.data.objects.new("Cam", cam_data)
     bpy.context.collection.objects.link(cam)
     bpy.context.scene.camera = cam
 
-    total = 60  # 2.0s @ native 30 FPS
+    total = 60  # 2.0s @ 30 FPS
     for f in range(total):
-        out_path = os.path.join(OUT_DIR, f"frame_{f:04d}.png")
-        if os.path.exists(out_path):
-            continue
         u = f / float(total - 1)
         show_loan = u >= 0.5
+        # Hide blue OCR glass overlays completely during the macro match cut so paper & red highlights stay razor-clear
+        hide_glass_now = show_loan and u < 0.72
+
         parity.hide_render = show_loan
         for ch in parity.children_recursive:
             ch.hide_render = show_loan
         loantrack.hide_render = not show_loan
         for ch in loantrack.children_recursive:
-            ch.hide_render = not show_loan
+            if not show_loan:
+                ch.hide_render = True
+            elif hide_glass_now and is_ocr_glass(ch):
+                ch.hide_render = True
+            else:
+                ch.hide_render = False
 
-        # Slight exposure rebalance on LoanTrack macro half so dark ink & red box stay crisp
-        key.data.energy = 680 if show_loan else 780
+        key.data.energy = 700 if show_loan else 780
 
         if u < 0.5:
+            # Frame 0 EXACT match to Three.js (0, 3.45, 4.80) -> Blender (0, -4.80, 3.45)
             k = ease_in_out_cubic(u / 0.5)
-            cam_loc = Vector((
-                -0.35 * (1 - k),
-                -4.8 * (1 - k) - 0.52 * k,
-                3.45 * (1 - k) + 1.88 * k,
-            ))
-            target = Vector((0.0, 0.0, 0.22 * (1 - k) + 0.08 * k))
-            cam_data.lens = 38 + k * 14
+            cam_loc = Vector((0.0, -4.80 * (1 - k) - 0.52 * k, 3.45 * (1 - k) + 1.85 * k))
+            target = Vector((0.0, 0.0, 0.22 * (1 - k) + 0.06 * k))
+            cam_data.lens = 33.1 + k * 16.0
         else:
+            # Frame 59 EXACT match to Three.js (0, 3.20, 5.10) -> Blender (0, -5.10, 3.20)
             k = ease_in_out_cubic((u - 0.5) / 0.5)
-            cam_loc = Vector((
-                0.28 * k,
-                -0.52 * (1 - k) - 5.1 * k,
-                1.88 * (1 - k) + 3.2 * k,
-            ))
-            target = Vector((0.0, 0.0, 0.08 * (1 - k) + 0.30 * k))
-            cam_data.lens = 52 - k * 14
+            # Push gantry cleanly behind the macro region at cut (u=0.5), then sweep forward down the invoice
+            g_offset = 1.95 * (1.0 - k)
+            if gantry_obj and gantry_obj.parent == loantrack:
+                gantry_obj.location.y = gantry_base_y + g_offset
+            else:
+                for o in gantry_parts:
+                    if o.parent == loantrack:
+                        o.location.y = gantry_part_base_y[o.name] + g_offset
+            # Aim macro cut directly at the red TOTAL DISBURSED AMOUNT box, then settle to target (0, 0, 0.28)
+            macro_y = -0.82
+            cam_loc = Vector((0.0, -1.25 * (1 - k) - 5.10 * k, 1.85 * (1 - k) + 3.20 * k))
+            target = Vector((0.0, macro_y * (1 - k), 0.06 * (1 - k) + 0.28 * k))
+            cam_data.lens = 49.1 - k * 16.0
 
         cam.location = cam_loc
         cam.rotation_euler = (target - cam.location).to_track_quat("-Z", "Y").to_euler()
 
-        bpy.context.scene.render.filepath = out_path
+        bpy.context.scene.render.filepath = os.path.join(OUT_DIR, f"frame_{f:04d}.png")
         bpy.ops.render.render(write_still=True)
 
-    print(f"DONE {total} 1080p frames -> {OUT_DIR}")
+    print(f"DONE {total} calibrated 540p frames -> {OUT_DIR}")
 
 
 if __name__ == "__main__":

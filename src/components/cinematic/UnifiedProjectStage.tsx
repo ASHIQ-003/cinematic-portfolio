@@ -828,15 +828,15 @@ export function UnifiedProjectStage({ stageProgress, active }: UnifiedStageProps
       if (blFoodBiz) blFoodBiz.root.visible = false;
       if (blOrganBridge) blOrganBridge.root.visible = false;
 
-      // TRUE DUAL-MODEL MATCH CUTS (both outgoing & incoming GLBs stay visible & aligned simultaneously!)
-      const inParityToLoan = Boolean(blParityX && blLoanTrack && idxF >= 1.88 && idxF <= 2.12);
+      // Calibrated 1:1 ParityX->LoanTrack Cycles bridge window (matches Blender 33.1mm / vFov=34° coordinates)
+      const inParityBridge = Boolean(blParityX && blLoanTrack && idxF >= 1.88 && idxF <= 2.12);
       const inTurboToLips = Boolean(blTurboRoot && blReadLips && idxF >= 3.88 && idxF <= 4.12);
 
       // v1.1 P0: Unique motivated 3D match-cut transition envelopes per seam (matching camera axes & momentum)
       const seamOut = smoothstepFloat(0.88, 1.0, lp);
       const seamIn = 1 - smoothstepFloat(0.0, 0.12, lp);
       const seamDip =
-        inParityToLoan || inTurboToLips
+        inParityBridge || inTurboToLips
           ? 0
           : chapIdx > 0 || lp > 0.5
             ? Math.max(seamIn * (chapIdx > 0 ? 1 : 0), seamOut * (chapIdx < 6 ? 1 : 0))
@@ -846,28 +846,27 @@ export function UnifiedProjectStage({ stageProgress, active }: UnifiedStageProps
 
       // Matched lens FOV breathing across seams (preserves focal energy from outgoing -> incoming shot)
       targetFov = chapIdx === 3 ? 34 - Math.sin(lp * Math.PI) * 5.2 : chapIdx === 4 ? 30 : 34;
-      if (!inParityToLoan && !inTurboToLips) {
+      if (!inParityBridge && !inTurboToLips) {
         if (seamIn > 0.01 && chapIdx > 0) targetFov += seamIn * 4.5;
         if (seamOut > 0.01 && chapIdx < 6) targetFov -= seamOut * 3.5;
       }
 
-      if (inParityToLoan && blParityX && blLoanTrack) {
-        // MATCH CUT 1: ParityX -> LoanTrack (simultaneous lateral document handoff along shared screen plane)
-        const u = smoothstepFloat(1.88, 2.12, idxF);
-        const spread = Math.max(blParityX.radius, blLoanTrack.radius) * 2.55;
-        blParityX.root.visible = true;
-        blLoanTrack.root.visible = true;
-        blParityX.root.position.set(-u * spread, 0, 0);
-        blLoanTrack.root.position.set((1 - u) * spread, 0, 0);
-
-        const matchDist = (Math.max(blParityX.radius, blLoanTrack.radius) / Math.sin(minFov / 2)) * 0.96;
-        const cx = lerp(blParityX.center.x, blLoanTrack.center.x, u);
-        const cy = lerp(blParityX.center.y, blLoanTrack.center.y, u);
-        const cz = lerp(blParityX.center.z, blLoanTrack.center.z, u);
-        camGoalPos.set(cx, cy + matchDist * 0.68, cz + matchDist * 0.72);
-        camGoalLook.set(cx, cy + 0.16, cz);
-        targetFov = 32;
-        accentLight.position.set(0, 0.95, 0.45);
+      if (inParityBridge && blParityX && blLoanTrack) {
+        // Hold exact calibrated camera & FOV behind the Blender bridge so entry/exit handoffs match 1:1 with zero jump
+        if (idxF < 2.0) {
+          blParityX.root.visible = true;
+          camGoalPos.set(0, 3.45, 4.8);
+          camGoalLook.set(0, 0.22, 0);
+        } else {
+          blLoanTrack.root.visible = true;
+          camGoalPos.set(0, 3.2, 5.1);
+          camGoalLook.set(0, 0.28, 0);
+        }
+        targetFov = 34;
+        camera.position.copy(camGoalPos);
+        camCurrLook.copy(camGoalLook);
+        camera.fov = 34;
+        camera.updateProjectionMatrix();
       } else if (inTurboToLips && blTurboRoot && blReadLips) {
         // MATCH CUT 2: TurbofanGuard -> ReadLips (circular rotor aperture aligns on shared Z axis into head silhouette)
         const u = smoothstepFloat(3.88, 4.12, idxF);
@@ -983,12 +982,21 @@ export function UnifiedProjectStage({ stageProgress, active }: UnifiedStageProps
         const zoom = smoothstepFloat(0.28, 0.76, lp);
         const dist = lerp(baseDist * 0.98, baseDist * 0.58, zoom);
         const cx = lerp(blParityX.center.x, blParityX.center.x + 1.02, zoom);
+        // Smoothly lock into exact Blender bridge Frame 0 pose over lp ∈ [0.64, 0.88] (zero entry jump)
+        const bridgeEntry = smoothstepFloat(0.64, 0.88, lp);
+        const rawPosX = cx + Math.sin(lerp(-0.18, 0.12, lp)) * dist * 0.28;
+        const rawPosY = blParityX.center.y + lerp(0.74, 0.64, zoom) * dist;
+        const rawPosZ = blParityX.center.z + lerp(0.66, 0.58, zoom) * dist;
         camGoalPos.set(
-          cx + Math.sin(lerp(-0.18, 0.12, lp)) * dist * 0.28,
-          blParityX.center.y + lerp(0.74, 0.64, zoom) * dist,
-          blParityX.center.z + lerp(0.66, 0.58, zoom) * dist
+          lerp(rawPosX, 0, bridgeEntry),
+          lerp(rawPosY, 3.45, bridgeEntry),
+          lerp(rawPosZ, 4.8, bridgeEntry)
         );
-        camGoalLook.set(cx, blParityX.center.y + 0.14, blParityX.center.z - zoom * 0.16);
+        camGoalLook.set(
+          lerp(cx, 0, bridgeEntry),
+          lerp(blParityX.center.y + 0.14, 0.22, bridgeEntry),
+          lerp(blParityX.center.z - zoom * 0.16, 0, bridgeEntry)
+        );
       } else if (chapIdx === 2 && blLoanTrack) {
         // 03 · LOANTRACK (Scroll-coupled optical flatbed scan sweep + sequential OCR layer lift — fully reversible!)
         blLoanTrack.root.visible = true;
@@ -1008,12 +1016,21 @@ export function UnifiedProjectStage({ stageProgress, active }: UnifiedStageProps
         const baseDist = (blLoanTrack.radius / Math.sin(minFov / 2)) * 0.90;
         const angle = lerp(-0.54, 0.46, lp);
         const dist = baseDist * lerp(0.96, 0.78, Math.sin(lp * Math.PI));
+        // Smoothly release from exact Blender bridge Frame 59 pose over lp ∈ [0.12, 0.36] (zero exit jump)
+        const bridgeExit = smoothstepFloat(0.12, 0.36, lp);
+        const rawPosX = blLoanTrack.center.x + Math.sin(angle) * dist * 0.72;
+        const rawPosY = blLoanTrack.center.y + lerp(0.68, 0.52, lp) * dist;
+        const rawPosZ = blLoanTrack.center.z + Math.cos(angle) * dist * 0.76;
         camGoalPos.set(
-          blLoanTrack.center.x + Math.sin(angle) * dist * 0.72,
-          blLoanTrack.center.y + lerp(0.68, 0.52, lp) * dist,
-          blLoanTrack.center.z + Math.cos(angle) * dist * 0.76
+          lerp(0, rawPosX, bridgeExit),
+          lerp(3.2, rawPosY, bridgeExit),
+          lerp(5.1, rawPosZ, bridgeExit)
         );
-        camGoalLook.set(blLoanTrack.center.x, blLoanTrack.center.y + 0.22, blLoanTrack.center.z);
+        camGoalLook.set(
+          lerp(0, blLoanTrack.center.x, bridgeExit),
+          lerp(0.28, blLoanTrack.center.y + 0.22, bridgeExit),
+          lerp(0, blLoanTrack.center.z, bridgeExit)
+        );
       } else if (chapIdx === 3) {
         accentLight.position.set(0, 0, -0.35);
 
