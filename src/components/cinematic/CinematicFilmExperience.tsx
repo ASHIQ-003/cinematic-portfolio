@@ -366,7 +366,22 @@ export function CinematicFilmExperience() {
         return;
       }
 
-      const dp = getPlaybackRate(currentP, playbackMode) * dt;
+      // Compute visible word count of the active beat so Full mode dynamically adapts reading holds at ~160 WPM
+      let activeBeatWords: number | undefined;
+      if (seg.id === "work") {
+        const sp = clamp01((currentP - PROJECT_STAGE_START) / (PROJECT_STAGE_END - PROJECT_STAGE_START));
+        const pIdx = Math.min(PORTFOLIO.projects.length - 1, Math.max(0, Math.floor(sp * PORTFOLIO.projects.length)));
+        const localBeat = (sp * PORTFOLIO.projects.length) % 1;
+        const bIdx = Math.min(3, Math.floor(localBeat * 4));
+        const study = CASE_STUDIES[PORTFOLIO.projects[pIdx].id];
+        const beat = study?.beats[bIdx];
+        if (beat) {
+          const text = `${beat.headline} ${beat.body} ${(beat.bullets ?? []).join(" ")}`;
+          activeBeatWords = text.trim().split(/\s+/).filter(Boolean).length;
+        }
+      }
+
+      const dp = getPlaybackRate(currentP, playbackMode, activeBeatWords) * dt;
       const nextY = window.scrollY + maxScroll * dp;
       if (nextY >= maxScroll) {
         window.scrollTo(0, maxScroll);
@@ -819,20 +834,25 @@ export function CinematicFilmExperience() {
                         <h2 className="mt-0.5 font-display text-3xl leading-[0.98] font-extrabold tracking-tight text-white sm:text-5xl">
                           {beat.headline}
                         </h2>
-                        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-zinc-200 sm:text-base">
-                          {beat.body}
-                        </p>
-                        {beat.bullets && (
-                          <div className="mt-2.5 flex flex-wrap gap-2">
-                            {beat.bullets.map((b) => (
-                              <span
-                                key={b}
-                                className="rounded border border-white/20 bg-black/75 px-2.5 py-1 font-mono text-[10px] text-zinc-100"
-                              >
-                                {b}
-                              </span>
-                            ))}
-                          </div>
+                        {/* Reel mode stays crisp & visual; Full mode reveals complete engineering story + bullets */}
+                        {playbackMode === "full" && (
+                          <>
+                            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-zinc-200 sm:text-base">
+                              {beat.body}
+                            </p>
+                            {beat.bullets && (
+                              <div className="mt-2.5 flex flex-wrap gap-2">
+                                {beat.bullets.map((b) => (
+                                  <span
+                                    key={b}
+                                    className="rounded border border-white/20 bg-black/75 px-2.5 py-1 font-mono text-[10px] text-zinc-100"
+                                  >
+                                    {b}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+                          </>
                         )}
                       </div>
 
@@ -976,13 +996,31 @@ export function CinematicFilmExperience() {
               }}
             >
               <div className="relative w-full pl-5 sm:pl-8">
-                {/* Signature Vermilion I Monogram Vertical Axis (closes the opening DOT -> ! -> I loop) */}
+                {/* Animated Signature Vermilion I Monogram Reconstruction (crossbars + axis converge on entry) */}
                 <span
                   aria-hidden="true"
-                  className="absolute top-1 bottom-1 left-0 w-[3px] bg-[#ff3b1d]"
+                  className="absolute top-0 left-0 h-[2px] w-10 bg-[#ff3b1d]"
                   style={{
-                    boxShadow: "0 0 24px rgba(255,59,29,0.8)",
-                    transform: `scaleY(${finaleOpacity})`,
+                    opacity: finaleOpacity,
+                    transform: `translate3d(${(1 - finaleOpacity) * -28}px, 0, 0) scaleX(${0.2 + finaleOpacity * 0.8})`,
+                    transformOrigin: "left center",
+                  }}
+                />
+                <span
+                  aria-hidden="true"
+                  className="absolute bottom-0 left-0 h-[2px] w-10 bg-[#ff3b1d]"
+                  style={{
+                    opacity: finaleOpacity,
+                    transform: `translate3d(${(1 - finaleOpacity) * -28}px, 0, 0) scaleX(${0.2 + finaleOpacity * 0.8})`,
+                    transformOrigin: "left center",
+                  }}
+                />
+                <span
+                  aria-hidden="true"
+                  className="absolute top-0 bottom-0 left-0 w-[3px] bg-[#ff3b1d]"
+                  style={{
+                    boxShadow: "0 0 28px rgba(255,59,29,0.85)",
+                    transform: `scaleY(${0.1 + finaleOpacity * 0.9})`,
                     transformOrigin: "center",
                   }}
                 />

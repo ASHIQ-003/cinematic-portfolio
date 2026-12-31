@@ -83,19 +83,27 @@ export function getSegmentAt(progress: number): TimelineSegment {
 /**
  * Returns normalized scroll speed (delta progress per second) at the current scroll ratio.
  * Keeps transitions energetic while holding narrative sections long enough to read comfortably.
+ * When `wordCount` is supplied in Full mode, reading holds dynamically adapt to 160 WPM.
  */
-export function getPlaybackRate(progress: number, mode: PlaybackMode): number {
+export function getPlaybackRate(
+  progress: number,
+  mode: PlaybackMode,
+  wordCount?: number
+): number {
   const seg = getSegmentAt(progress);
   const span = Math.max(0.001, seg.end - seg.start);
   const dur = seg.durationSec[mode];
 
-  // For the 7-project stage, slightly slow down mid-beat (reading hold) and speed up across beat transitions.
   if (seg.id === "work") {
     const stageLocal = (progress - seg.start) / span;
     const withinProject = (stageLocal * 7) % 1;
     const withinBeat = (withinProject * 4) % 1;
-    // Reading hold (0.14..0.86) moves smoothly at 0.85x; transition edges (0..0.14 / 0.86..1) move briskly at 1.65x.
-    const factor = withinBeat < 0.14 || withinBeat > 0.86 ? 1.65 : 0.85;
+    // Dynamic WPM scaling for Full mode reading holds
+    const wpmFactor =
+      mode === "full" && typeof wordCount === "number" && wordCount > 0
+        ? Math.min(1.35, Math.max(0.65, 7.5 / estimateReadingSeconds(wordCount, 2.2)))
+        : 1.0;
+    const factor = withinBeat < 0.14 || withinBeat > 0.86 ? 1.65 : 0.85 * wpmFactor;
     return (span / dur) * factor;
   }
 

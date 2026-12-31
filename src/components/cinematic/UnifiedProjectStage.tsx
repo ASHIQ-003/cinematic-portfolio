@@ -737,6 +737,21 @@ export function UnifiedProjectStage({ stageProgress, active }: UnifiedStageProps
     const camGoalLook = new THREE.Vector3(0, 0, 0);
     const camCurrLook = new THREE.Vector3(0, 0, 0);
     let camInitialized = false;
+    let targetFov = 34;
+
+    // Shared 3D Vermilion "I" Match-Cut Seam Beam (bridges consecutive GLB chapters inside WebGL)
+    const iBeamGeo = new THREE.BoxGeometry(0.055, 5.2, 0.055);
+    const iBeamMat = new THREE.MeshBasicMaterial({
+      color: 0xff3b1d,
+      transparent: true,
+      opacity: 0,
+      depthTest: false,
+    });
+    const iBeamMesh = new THREE.Mesh(iBeamGeo, iBeamMat);
+    iBeamMesh.renderOrder = 999;
+    camera.add(iBeamMesh);
+    scene.add(camera);
+    disposables.push(iBeamGeo, iBeamMat);
 
     const lightingProfiles: {
       exp: number; hemi: number; key: number; fill: number; rim: number;
@@ -799,6 +814,21 @@ export function UnifiedProjectStage({ stageProgress, active }: UnifiedStageProps
       if (blFoodBiz) blFoodBiz.root.visible = false;
       if (blOrganBridge) blOrganBridge.root.visible = false;
 
+      // 3D Vermilion "I" Seam Beam wipes cleanly across camera during inter-project chapter cuts
+      const seamProximity = Math.min(lp, 1 - lp);
+      const seamFlash = chapIdx > 0 || lp > 0.5 ? Math.max(0, 1 - seamProximity / 0.065) : 0;
+      const seamEase = seamFlash * seamFlash;
+      iBeamMat.opacity = seamEase * 0.92;
+      iBeamMesh.position.set(
+        (lp < 0.5 ? -1 : 1) * (1 - seamEase) * 1.4,
+        0,
+        -2.6
+      );
+      iBeamMesh.scale.set(1 + seamEase * 0.8, 0.35 + seamEase * 0.95, 1);
+
+      // Default cinematic lens breathing per chapter
+      targetFov = chapIdx === 3 ? 34 - Math.sin(lp * Math.PI) * 5.2 : chapIdx === 4 ? 30 : 34;
+
       if (chapIdx === 0) {
         accentLight.position.set(2.3, 1.5, 0);
 
@@ -806,10 +836,14 @@ export function UnifiedProjectStage({ stageProgress, active }: UnifiedStageProps
         if (blHospRoot) {
           blHospRoot.visible = true;
 
-          // Beat 1 (0..0.18): Hospital architecture smoothly assembles from plinth
-          if (blHospZones.rec) blHospZones.rec.scale.y = Math.max(0.02, clamp01(qProg / 0.18));
-          if (blHospZones.wait) blHospZones.wait.scale.y = Math.max(0.02, clamp01((qProg - 0.05) / 0.20));
-          if (blHospZones.bays) blHospZones.bays.scale.y = Math.max(0.02, clamp01((qProg - 0.10) / 0.22));
+          // Beat 1 (0..0.22): Architectural assembly with subtle mechanical overshoot settle
+          const easeOutBack = (x: number) => {
+            const c = 1.70158;
+            return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2);
+          };
+          if (blHospZones.rec) blHospZones.rec.scale.y = Math.max(0.02, easeOutBack(clamp01(qProg / 0.16)));
+          if (blHospZones.wait) blHospZones.wait.scale.y = Math.max(0.02, easeOutBack(clamp01((qProg - 0.05) / 0.18)));
+          if (blHospZones.bays) blHospZones.bays.scale.y = Math.max(0.02, easeOutBack(clamp01((qProg - 0.10) / 0.20)));
 
           // Gentle living motion on sculpted patient avatars
           blPatients.forEach((pNode, pi) => {
@@ -863,19 +897,23 @@ export function UnifiedProjectStage({ stageProgress, active }: UnifiedStageProps
           );
         }
       } else if (chapIdx === 1 && blParityX) {
-        // 02 · PARITYX (Controlled inspection shot -> calm macro push-in to Equation 3.2 drift)
+        // 02 · PARITYX (Controlled inspection shot -> Hungarian alignment snap -> macro push-in to Equation 3.2 drift)
         blParityX.root.visible = true;
-        accentLight.position.set(1.35, 0.75 + Math.sin(t * 2.1) * 0.12, 0.25);
+        const alignSnap = smoothstepFloat(0.18, 0.56, lp);
+        accentLight.position.set(lerp(-0.8, 1.35, alignSnap), 0.75 + Math.sin(t * 2.1) * 0.12, 0.25);
         const frame = blParityX.refs.FRAME_Discrepancy;
         if (frame && blParityX.basePos.FRAME_Discrepancy) {
           frame.position.y = blParityX.basePos.FRAME_Discrepancy.y + Math.sin(t * 2.6) * 0.035;
+          frame.scale.setScalar(1 + Math.sin(alignSnap * Math.PI) * 0.08);
         }
         [0, 1, 2].forEach((gi) => {
           const nm = `TOKEN_Glyph_${gi}`;
           const tk = blParityX?.refs[nm];
           if (tk && blParityX?.basePos[nm]) {
+            const drift = (1 - alignSnap) * (gi % 2 === 0 ? -0.18 : 0.18);
+            tk.position.x = blParityX.basePos[nm].x + drift;
             tk.position.y = blParityX.basePos[nm].y + Math.sin(t * 2.2 + gi * 1.1) * 0.055;
-            tk.rotation.y = t * (0.4 + gi * 0.15);
+            tk.rotation.y = (1 - alignSnap) * 0.45 + t * (0.3 + gi * 0.12);
           }
         });
         const baseDist = (blParityX.radius / Math.sin(minFov / 2)) * 0.90;
@@ -889,19 +927,19 @@ export function UnifiedProjectStage({ stageProgress, active }: UnifiedStageProps
         );
         camGoalLook.set(cx, blParityX.center.y + 0.14, blParityX.center.z - zoom * 0.16);
       } else if (chapIdx === 2 && blLoanTrack) {
-        // 03 · LOANTRACK (Optical flatbed scanner + gantry light tracking + exploded OCR layers)
+        // 03 · LOANTRACK (Scroll-coupled optical flatbed scan sweep + sequential OCR layer lift — fully reversible!)
         blLoanTrack.root.visible = true;
-        const gantryZ = Math.sin(t * 1.45) * 1.25;
+        const scanSweep = lerp(-1.35, 1.35, smoothstepFloat(0.08, 0.88, lp));
         const gantry = blLoanTrack.refs.SCAN_Gantry;
         if (gantry && blLoanTrack.basePos.SCAN_Gantry) {
-          gantry.position.z = blLoanTrack.basePos.SCAN_Gantry.z + gantryZ;
+          gantry.position.z = blLoanTrack.basePos.SCAN_Gantry.z + scanSweep;
         }
-        accentLight.position.set(0.0, 0.85, gantryZ);
-        const sep = smoothstepFloat(0.18, 0.68, lp);
+        accentLight.position.set(0.0, 0.85, scanSweep);
         ["LAYER_Header", "LAYER_LineItems", "LAYER_TotalAudit", "LAYER_HashStamp"].forEach((nm, i) => {
           const ly = blLoanTrack?.refs[nm];
           if (ly && blLoanTrack?.basePos[nm]) {
-            ly.position.y = blLoanTrack.basePos[nm].y + sep * (0.14 + i * 0.13) + Math.sin(t * 1.8 + i) * 0.025;
+            const lift = smoothstepFloat(0.14 + i * 0.12, 0.34 + i * 0.12, lp);
+            ly.position.y = blLoanTrack.basePos[nm].y + lift * (0.16 + i * 0.14) + Math.sin(t * 1.8 + i) * 0.018;
           }
         });
         const baseDist = (blLoanTrack.radius / Math.sin(minFov / 2)) * 0.90;
@@ -1033,13 +1071,14 @@ export function UnifiedProjectStage({ stageProgress, active }: UnifiedStageProps
         );
         camGoalLook.set(blReadLips.center.x, ty, blReadLips.center.z + 0.28);
       } else if (chapIdx === 5 && blFoodBiz) {
-        // 06 · FOODBIZ AI (Miniature cloud-kitchen diorama + warm bistro key + FSSAI pathway nodes)
+        // 06 · FOODBIZ AI (Miniature cloud-kitchen diorama + sequential FSSAI regulatory tier elevation)
         blFoodBiz.root.visible = true;
         accentLight.position.set(0.0, 2.2, 0.8);
         ["NODE_Basic", "NODE_State", "NODE_Central"].forEach((nm, i) => {
           const nd = blFoodBiz?.refs[nm];
           if (nd && blFoodBiz?.basePos[nm]) {
-            nd.position.y = blFoodBiz.basePos[nm].y + Math.sin(t * 2.0 + i * 1.1) * 0.09;
+            const tierLift = smoothstepFloat(0.12 + i * 0.16, 0.34 + i * 0.16, lp);
+            nd.position.y = blFoodBiz.basePos[nm].y + tierLift * (0.22 + i * 0.09) + Math.sin(t * 2.0 + i * 1.1) * 0.04;
           }
         });
         const baseDist = (blFoodBiz.radius / Math.sin(minFov / 2)) * 0.94;
@@ -1052,38 +1091,57 @@ export function UnifiedProjectStage({ stageProgress, active }: UnifiedStageProps
         );
         camGoalLook.set(blFoodBiz.center.x, blFoodBiz.center.y + 0.18, blFoodBiz.center.z - 0.15);
       } else if (chapIdx === 6 && blOrganBridge) {
-        // 07 · ORGANBRIDGE (Nocturnal urban helicopter sweep + beacon light tracking moving ambulance)
+        // 07 · ORGANBRIDGE (Dynamic ambulance chase camera following the scroll-coupled corridor route)
         blOrganBridge.root.visible = true;
         const amb = blOrganBridge.refs.AMBULANCE_Unit;
+        const baseDist = (blOrganBridge.radius / Math.sin(minFov / 2)) * 0.90;
         if (amb) {
-          const u = (t * 0.18 + lp * 0.35) % 1;
+          const u = clamp01(lp * 0.92 + 0.04);
           const pt = organRouteCurve.getPointAt(u);
           const tan = organRouteCurve.getTangentAt(u);
           amb.position.copy(pt);
           amb.rotation.y = Math.atan2(tan.x, tan.z) - Math.PI * 0.5;
-          accentLight.position.set(pt.x, pt.y + 0.75, pt.z);
+          accentLight.position.set(pt.x, pt.y + 0.78, pt.z);
+          // Camera swoops down from urban overview into motivated behind-and-above chase shot
+          const chase = smoothstepFloat(0.18, 0.78, lp);
+          const chasePos = pt.clone().addScaledVector(tan, -baseDist * lerp(0.55, 0.42, chase));
+          camGoalPos.set(
+            lerp(blOrganBridge.center.x - baseDist * 0.45, chasePos.x, chase),
+            blOrganBridge.center.y + lerp(baseDist * 0.62, baseDist * 0.34, chase),
+            lerp(blOrganBridge.center.z + baseDist * 0.72, chasePos.z, chase)
+          );
+          camGoalLook.set(
+            lerp(blOrganBridge.center.x, pt.x, chase),
+            blOrganBridge.center.y + 0.22,
+            lerp(blOrganBridge.center.z, pt.z, chase)
+          );
         } else {
           accentLight.position.set(0.0, 1.5, 0.0);
+          const angle = lerp(-0.56, 0.56, lp);
+          const dist = baseDist * lerp(0.98, 0.80, Math.sin(lp * Math.PI));
+          camGoalPos.set(
+            blOrganBridge.center.x + Math.sin(angle) * dist * 0.76,
+            blOrganBridge.center.y + lerp(0.58, 0.44, lp) * dist,
+            blOrganBridge.center.z + Math.cos(angle) * dist * 0.76
+          );
+          camGoalLook.set(blOrganBridge.center.x, blOrganBridge.center.y + 0.22, blOrganBridge.center.z);
         }
-        const baseDist = (blOrganBridge.radius / Math.sin(minFov / 2)) * 0.94;
-        const angle = lerp(-0.56, 0.56, lp);
-        const dist = baseDist * lerp(0.98, 0.80, Math.sin(lp * Math.PI));
-        camGoalPos.set(
-          blOrganBridge.center.x + Math.sin(angle) * dist * 0.76,
-          blOrganBridge.center.y + lerp(0.58, 0.44, lp) * dist,
-          blOrganBridge.center.z + Math.cos(angle) * dist * 0.76
-        );
-        camGoalLook.set(blOrganBridge.center.x, blOrganBridge.center.y + 0.22, blOrganBridge.center.z);
       }
 
-      // Smooth damped camera glide across every shot and chapter transition (no abrupt cuts!)
+      // Smooth damped camera glide + subtle lens FOV breathing across chapters
       if (!camInitialized) {
         camera.position.copy(camGoalPos);
         camCurrLook.copy(camGoalLook);
+        camera.fov = targetFov;
+        camera.updateProjectionMatrix();
         camInitialized = true;
       } else {
         camera.position.lerp(camGoalPos, 0.11);
         camCurrLook.lerp(camGoalLook, 0.12);
+        if (Math.abs(camera.fov - targetFov) > 0.05) {
+          camera.fov = lerp(camera.fov, targetFov, 0.08);
+          camera.updateProjectionMatrix();
+        }
       }
       camera.lookAt(camCurrLook);
 
