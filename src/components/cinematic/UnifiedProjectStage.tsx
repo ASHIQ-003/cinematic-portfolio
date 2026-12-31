@@ -814,14 +814,17 @@ export function UnifiedProjectStage({ stageProgress, active }: UnifiedStageProps
       if (blFoodBiz) blFoodBiz.root.visible = false;
       if (blOrganBridge) blOrganBridge.root.visible = false;
 
-      // Motivated atmospheric & lens transition breathing between chapters (replaces repetitive red bar wipe)
-      const seamProximity = Math.min(lp, 1 - lp);
-      const seamDip = chapIdx > 0 || lp > 0.5 ? Math.max(0, 1 - seamProximity / 0.055) : 0;
+      // v1.1 P0: Unique motivated 3D match-cut transition envelopes per seam (matching camera axes & momentum)
+      const seamOut = smoothstepFloat(0.88, 1.0, lp);
+      const seamIn = 1 - smoothstepFloat(0.0, 0.12, lp);
+      const seamDip = chapIdx > 0 || lp > 0.5 ? Math.max(seamIn * (chapIdx > 0 ? 1 : 0), seamOut * (chapIdx < 6 ? 1 : 0)) : 0;
       iBeamMat.opacity = 0;
-      renderer.toneMappingExposure = lerp(renderer.toneMappingExposure, prof.exp * (1 - seamDip * 0.28), 0.14);
+      renderer.toneMappingExposure = lerp(renderer.toneMappingExposure, prof.exp * (1 - seamDip * 0.22), 0.14);
 
-      // Default cinematic lens breathing per chapter
+      // Matched lens FOV breathing across seams (preserves focal energy from outgoing -> incoming shot)
       targetFov = chapIdx === 3 ? 34 - Math.sin(lp * Math.PI) * 5.2 : chapIdx === 4 ? 30 : 34;
+      if (seamIn > 0.01 && chapIdx > 0) targetFov += seamIn * 4.5;
+      if (seamOut > 0.01 && chapIdx < 6) targetFov -= seamOut * 3.5;
 
       if (chapIdx === 0) {
         accentLight.position.set(2.3, 1.5, 0);
@@ -1134,7 +1137,7 @@ export function UnifiedProjectStage({ stageProgress, active }: UnifiedStageProps
         }
       }
 
-      // Smooth damped camera glide + subtle lens FOV breathing across chapters
+      // Smooth damped camera glide + subtle lens FOV breathing + matched seam camera momentum
       if (!camInitialized) {
         camera.position.copy(camGoalPos);
         camCurrLook.copy(camGoalLook);
@@ -1142,10 +1145,27 @@ export function UnifiedProjectStage({ stageProgress, active }: UnifiedStageProps
         camera.updateProjectionMatrix();
         camInitialized = true;
       } else {
-        camera.position.lerp(camGoalPos, 0.11);
-        camCurrLook.lerp(camGoalLook, 0.12);
+        // Apply unique per-seam directional push/axis matching so consecutive chapters feel physically continuous
+        if (seamOut > 0.005 && chapIdx < 6) {
+          if (chapIdx === 0) camGoalPos.y -= seamOut * 1.4; // QueueFree dives down into desk plane
+          if (chapIdx === 1) camGoalPos.x += seamOut * 1.6; // ParityX wipes right into LoanTrack flatbed
+          if (chapIdx === 2) { camGoalPos.y -= seamOut * 0.9; camGoalPos.z -= seamOut * 1.1; } // LoanTrack drops low into Turbine intake
+          if (chapIdx === 3) camGoalPos.z -= seamOut * 1.8; // Turbofan pushes through circular exhaust -> ReadLips
+          if (chapIdx === 4) camGoalPos.y += seamOut * 1.4; // ReadLips lifts upward into FoodBiz kitchen
+          if (chapIdx === 5) camGoalPos.y += seamOut * 2.1; // FoodBiz climbs aerial into OrganBridge city
+        }
+        if (seamIn > 0.005 && chapIdx > 0) {
+          if (chapIdx === 1) camGoalPos.y += seamIn * 1.2; // ParityX rises from desk plane
+          if (chapIdx === 2) camGoalPos.x -= seamIn * 1.5; // LoanTrack enters from left matching ParityX momentum
+          if (chapIdx === 3) camGoalPos.z += seamIn * 1.4; // Turbofan reveals back from macro intake
+          if (chapIdx === 4) camGoalPos.z += seamIn * 1.3; // ReadLips pulls back from circular axis
+          if (chapIdx === 5) camGoalPos.y -= seamIn * 1.1; // FoodBiz settles from above
+          if (chapIdx === 6) camGoalPos.y += seamIn * 1.8; // OrganBridge descends from aerial overview
+        }
+        camera.position.lerp(camGoalPos, 0.12);
+        camCurrLook.lerp(camGoalLook, 0.13);
         if (Math.abs(camera.fov - targetFov) > 0.05) {
-          camera.fov = lerp(camera.fov, targetFov, 0.08);
+          camera.fov = lerp(camera.fov, targetFov, 0.09);
           camera.updateProjectionMatrix();
         }
       }
