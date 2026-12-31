@@ -1,0 +1,187 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+
+interface TransitionBridgeOverlayProps {
+  /** Base folder inside /public, e.g. "/bridges/parityx-loantrack" */
+  basePath: string;
+  /** Number of rendered WebP frames (frame_0000.webp .. frame_{N-1}.webp) */
+  frameCount?: number;
+  /** Normalized 0..1 progress across the transition window */
+  progress: number;
+  /** Whether the bridge is currently visible */
+  visible: boolean;
+  /** Start lazily preloading nearby frames before entry */
+  preload: boolean;
+  /** Max decoded bitmaps retained in RAM (8 * 8.29 MB ≈ 66 MB peak at 1080p) */
+  maxCache?: number;
+}
+
+const pad4 = (n: number) => String(n).padStart(4, "0");
+
+export function TransitionBridgeOverlay({
+  basePath,
+  frameCount = 60,
+  progress,
+  visible,
+  preload,
+  maxCache = 8,
+}: TransitionBridgeOverlayProps) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const progRef = useRef(progress);
+  progRef.current = progress;
+  const [hasFrame, setHasFrame] = useState(false);
+
+  useEffect(() => {
+    if (!preload) return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    let cancelled = false;
+    let raf = 0;
+    let lastDrawnIdx = -1;
+    let lastTargetIdx = -1;
+
+    const cache = new Map<number, HTMLImageElement>();
+    const inFlight = new Set<number>();
+
+    const evict = (protect: number) => {
+      while (cache.size > maxCache) {
+        let victim: number | null = null;
+        for (const k of cache.keys()) {
+          if (k !== protect) {
+            victim = k;
+            break;
+          }
+        }
+        if (victim === null) break;
+        const img = cache.get(victim);
+        if (img) {
+          img.onload = null;
+          img.onerror = null;
+          img.src = "";
+        }
+        cache.delete(victim);
+      }
+    };
+
+    const load = (idx: number, center: number) => {
+      if (cancelled || idx < 0 || idx >= frameCount) return;
+      if (cache.has(idx) || inFlight.has(idx)) return;
+      inFlight.add(idx);
+      const img = new Image();
+      img.decoding = "async";
+      img.src = `${basePath}/frame_${pad4(idx)}.webp`;
+      const done = () => {
+        inFlight.delete(idx);
+        if (cancelled) {
+          img.src = "";
+          return;
+        }
+        cache.set(idx, img);
+        evict(center);
+        setHasFrame(true);
+        if (idx === Math.round(progRef.current * (frameCount - 1)) || lastDrawnIdx === -1) {
+          lastDrawnIdx = -1;
+        }
+      };
+      img.onload = () => {
+        if (typeof img.decode === "function") img.decode().then(done, done);
+        else done();
+      };
+      img.onerror = () => inFlight.delete(idx);
+    };
+
+    const prefetch = (center: number) => {
+      load(center, center);
+      for (const off of [1, -1, 2, 3, -2, 4]) {
+        if (cache.size + inFlight.size >= maxCache + 3) break;
+        load(center + off, center);
+      }
+    };
+
+    const resize = () => {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = canvas.clientWidth || window.innerWidth;
+      const h = canvas.clientHeight || window.innerHeight;
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      lastDrawnIdx = -1;
+    };
+    resize();
+    const ro = new ResizeObserver(resize);
+    ro.observe(canvas);
+
+    prefetch(Math.max(0, Math.min(frameCount - 1, Math.round(progRef.current * (frameCount - 1)))));
+
+    const tick = () => {
+      if (cancelled) return;
+      raf = requestAnimationFrame(tick);
+      const target = Math.max(0, Math.min(frameCount - 1, Math.round(progRef.current * (frameCount - 1))));
+      if (target !== lastTargetIdx) {
+        lastTargetIdx = target;
+        prefetch(target);
+      }
+      let img = cache.get(target);
+      let drawn = target;
+      if (!img) {
+        let best = -1;
+        let dist = Infinity;
+        for (const k of cache.keys()) {
+          const d = Math.abs(k - target);
+          if (d < dist) {
+            dist = d;
+            best = k;
+          }
+        }
+        if (best !== -1) {
+          img = cache.get(best);
+          drawn = best;
+        }
+      }
+      if (img && drawn !== lastDrawnIdx) {
+        const cw = canvas.clientWidth || window.innerWidth;
+        const ch = canvas.clientHeight || window.innerHeight;
+        const iw = img.naturalWidth || 1920;
+        const ih = img.naturalHeight || 1080;
+        const scale = Math.max(cw / iw, ch / ih);
+        const dw = iw * scale;
+        const dh = ih * scale;
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = "#050507";
+        ctx.fillRect(0, 0, cw, ch);
+        ctx.drawImage(img, (cw - dw) * 0.5, (ch - dh) * 0.5, dw, dh);
+        lastDrawnIdx = drawn;
+      }
+    };
+    raf = requestAnimationFrame(tick);
+
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+      for (const img of cache.values()) {
+        img.onload = null;
+        img.onerror = null;
+        img.src = "";
+      }
+      cache.clear();
+      inFlight.clear();
+    };
+  }, [basePath, frameCount, maxCache, preload]);
+
+  return (
+    <canvas
+      ref={canvasRef}
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-0 z-[16] h-full w-full"
+      style={{
+        opacity: visible && hasFrame ? 1 : 0,
+        visibility: visible && hasFrame ? "visible" : "hidden",
+      }}
+    />
+  );
+}

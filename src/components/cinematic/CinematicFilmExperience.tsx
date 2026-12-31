@@ -27,6 +27,7 @@ import {
 import { AboutMindChapter } from "./AboutMindChapter";
 import { CaseStudyModal } from "./CaseStudyModal";
 import { EngineeringArchive } from "./EngineeringArchive";
+import { TransitionBridgeOverlay } from "./TransitionBridgeOverlay";
 import { UnifiedProjectStage } from "./UnifiedProjectStage";
 import {
   getPlaybackRate,
@@ -848,6 +849,24 @@ export function CinematicFilmExperience() {
                 active={projectStageOpacity > 0.02}
               />
 
+              {/* v1.1 Approved Blender Cycles Document-to-Document Match Cut (ParityX -> LoanTrack) */}
+              {(() => {
+                const idxF = projectStageProgress * PORTFOLIO.projects.length;
+                const bridgePreload = idxF >= 1.35 && idxF <= 2.45;
+                const bridgeVisible = idxF >= 1.88 && idxF <= 2.12;
+                const bridgeProgress = clamp01((idxF - 1.88) / (2.12 - 1.88));
+                return (
+                  <TransitionBridgeOverlay
+                    basePath="/bridges/parityx-loantrack"
+                    frameCount={60}
+                    progress={bridgeProgress}
+                    visible={bridgeVisible}
+                    preload={bridgePreload}
+                    maxCache={8}
+                  />
+                );
+              })()}
+
               {/* Stronger Cinematic Bottom Scrim for High-Contrast Editorial Readability */}
               <div className="pointer-events-none absolute inset-x-0 bottom-0 h-80 bg-gradient-to-t from-black via-black/90 to-transparent" />
 
@@ -862,8 +881,15 @@ export function CinematicFilmExperience() {
                 const beatCopyOpacity =
                   smoothstep(0.03, 0.11, withinBeat) * (1 - smoothstep(0.90, 0.98, withinBeat));
 
+                // Delay outgoing/incoming lower-third typography across the ParityX->LoanTrack Blender bridge
+                const idxF = projectStageProgress * PORTFOLIO.projects.length;
+                const bridgeTitleHide = idxF >= 1.88 && idxF <= 2.11 ? 0 : 1;
+
                 return (
-                  <div className="site-container pointer-events-none absolute inset-x-0 bottom-7 z-[18] flex flex-col gap-3.5 sm:bottom-10">
+                  <div
+                    className="site-container pointer-events-none absolute inset-x-0 bottom-7 z-[18] flex flex-col gap-3.5 transition-opacity duration-200 sm:bottom-10"
+                    style={{ opacity: bridgeTitleHide }}
+                  >
                     {/* Persistent Project Identity Row (always visible across all 4 narrative beats) */}
                     <div className="flex flex-wrap items-center gap-2.5">
                       <span
