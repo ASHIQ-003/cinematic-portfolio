@@ -1042,126 +1042,150 @@ export function CinematicFilmExperience() {
             </div>
           )}
 
-          {/* SCENE 12: ACT VI — Closing Signature I Monogram + LET'S BUILD WHAT'S NEXT. Finale */}
-          {finaleOpacity > 0.01 && (
-            <div
-              className="site-container absolute inset-0 z-[20] flex items-center pt-14"
-              style={{
-                opacity: finaleOpacity,
-                pointerEvents: finaleOpacity > 0.45 ? "auto" : "none",
-              }}
-            >
-              {/* Symmetric Hairline Horizon Convergence framing the Closing Signature */}
-              <div
-                aria-hidden="true"
-                className="pointer-events-none fixed inset-x-0 top-[20%] h-[1px] bg-gradient-to-r from-transparent via-white/25 to-transparent"
-                style={{
-                  transform: `scaleX(${0.2 + finaleOpacity * 0.8})`,
-                  opacity: finaleOpacity,
-                }}
-              />
-              <div
-                aria-hidden="true"
-                className="pointer-events-none fixed inset-x-0 bottom-[16%] h-[1px] bg-gradient-to-r from-transparent via-white/25 to-transparent"
-                style={{
-                  transform: `scaleX(${0.2 + finaleOpacity * 0.8})`,
-                  opacity: finaleOpacity,
-                }}
-              />
+          {/* SCENE 12: ACT VI — Minimal 4-Beat Identity Loop: Standalone Vermilion I -> ASH[I]Q RAHMAN S. -> Philosophy & Contact */}
+          {finaleOpacity > 0.01 && (() => {
+            const fp = clamp01((progress - 0.956) / (1.0 - 0.956));
+            // Beat 1 (0..0.32): Standalone I settles cleanly from monumental scale to exact typography scale
+            const iScale = 1 + (1 - smoothstep(0.0, 0.36, fp)) * 1.15;
+            // Beat 2 (0.28..0.56): Flanking ASH / Q mask open smoothly around the EXACT same vermilion I
+            const nameReveal = smoothstep(0.28, 0.58, fp);
+            // Beat 3 (0.50..0.76): RAHMAN S. joins & philosophy reveals cleanly
+            const surnameReveal = smoothstep(0.46, 0.72, fp);
+            // Beat 4 (0.64..0.90): Headline + Contact CTAs lock in and hold indefinitely
+            const ctaReveal = smoothstep(0.60, 0.86, fp);
 
-              <div className="relative w-full pl-5 sm:pl-9">
-                {/* Animated Signature Vermilion I Monogram Reconstruction (crossbars + axis converge on entry) */}
-                <span
-                  aria-hidden="true"
-                  className="absolute top-0 left-0 h-[2px] w-12 bg-[#ff3b1d]"
-                  style={{
-                    opacity: finaleOpacity,
-                    transform: `translate3d(${(1 - finaleOpacity) * -32}px, 0, 0) scaleX(${0.2 + finaleOpacity * 0.8})`,
-                    transformOrigin: "left center",
-                    boxShadow: "0 0 18px rgba(255,59,29,0.7)",
-                  }}
-                />
-                <span
-                  aria-hidden="true"
-                  className="absolute bottom-0 left-0 h-[2px] w-12 bg-[#ff3b1d]"
-                  style={{
-                    opacity: finaleOpacity,
-                    transform: `translate3d(${(1 - finaleOpacity) * -32}px, 0, 0) scaleX(${0.2 + finaleOpacity * 0.8})`,
-                    transformOrigin: "left center",
-                    boxShadow: "0 0 18px rgba(255,59,29,0.7)",
-                  }}
-                />
-                <span
-                  aria-hidden="true"
-                  className="absolute top-0 bottom-0 left-0 w-[4px] bg-[#ff3b1d]"
-                  style={{
-                    boxShadow: "0 0 32px rgba(255,59,29,0.9)",
-                    transform: `scaleY(${0.08 + finaleOpacity * 0.92})`,
-                    transformOrigin: "center",
-                  }}
-                />
-                <p className="font-mono text-[10px] tracking-[0.22em] text-[#ff3b1d] uppercase">
-                  ASH<span className="font-bold text-white">I</span>Q RAHMAN S. · I QUESTION. I ENGINEER. I BUILD.
-                </p>
-                <h2 className="text-metallic mt-3 font-display text-[clamp(2.6rem,8vw,6.8rem)] leading-[0.9] font-extrabold tracking-tight uppercase">
-                  {PORTFOLIO.contact.headingLines.map((line) => (
-                    <span key={line} className="block">
-                      {line}
+            return (
+              <div
+                className="site-container absolute inset-0 z-[20] flex flex-col justify-center pt-14"
+                style={{
+                  opacity: finaleOpacity,
+                  pointerEvents: finaleOpacity > 0.45 ? "auto" : "none",
+                }}
+              >
+                <div className="w-full">
+                  <p
+                    className="font-mono text-[10px] tracking-[0.24em] text-zinc-400 uppercase"
+                    style={{ opacity: ctaReveal }}
+                  >
+                    I QUESTION. I ENGINEER. I BUILD.
+                  </p>
+
+                  {/* Single Continuous Vermilion I becoming the exact I inside ASHIQ RAHMAN S. (ZERO duplication) */}
+                  <h2 className="mt-3 flex flex-wrap items-baseline font-display text-[clamp(2.5rem,7.2vw,6.4rem)] leading-[0.92] font-extrabold tracking-[-0.04em] uppercase">
+                    <span className="inline-flex overflow-hidden">
+                      <span
+                        className="text-metallic inline-block"
+                        style={{
+                          opacity: nameReveal,
+                          transform: `translate3d(${(1 - nameReveal) * 28}%, 0, 0)`,
+                          clipPath: `inset(0 0 0 ${(1 - nameReveal) * 100}%)`,
+                        }}
+                      >
+                        ASH
+                      </span>
+                      <span
+                        className="inline-block text-[#ff3b1d]"
+                        style={{
+                          transform: `scale(${iScale})`,
+                          transformOrigin: "center bottom",
+                        }}
+                      >
+                        I
+                      </span>
+                      <span
+                        className="text-metallic inline-block"
+                        style={{
+                          opacity: nameReveal,
+                          transform: `translate3d(${(1 - nameReveal) * -28}%, 0, 0)`,
+                          clipPath: `inset(0 ${(1 - nameReveal) * 100}% 0 0)`,
+                        }}
+                      >
+                        Q
+                      </span>
                     </span>
-                  ))}
-                </h2>
-                <p className="mt-5 max-w-xl text-sm leading-relaxed text-zinc-300 sm:text-base">
-                  {PORTFOLIO.contact.description}
-                </p>
+                    <span
+                      className="text-metallic ml-3 inline-block sm:ml-5"
+                      style={{
+                        opacity: surnameReveal,
+                        transform: `translate3d(0, ${(1 - surnameReveal) * 22}px, 0)`,
+                      }}
+                    >
+                      RAHMAN S.
+                    </span>
+                  </h2>
 
-                <div className="mt-8 flex flex-wrap items-center gap-3">
-                  <a
-                    href={PORTFOLIO.identity.linkedin}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-2 rounded-full bg-[#ff3b1d] px-6 py-3 font-mono text-xs font-semibold tracking-[0.12em] text-white uppercase hover:bg-[#ff563a]"
+                  <p
+                    className="mt-4 font-display text-xl font-bold tracking-tight text-white uppercase sm:text-3xl"
+                    style={{
+                      opacity: ctaReveal,
+                      transform: `translate3d(0, ${(1 - ctaReveal) * 16}px, 0)`,
+                    }}
                   >
-                    LinkedIn
-                    <ArrowUpRight size={14} />
-                  </a>
-                  <a
-                    href={PORTFOLIO.identity.github}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-2 rounded-full border border-white/20 px-6 py-3 font-mono text-xs font-semibold tracking-[0.12em] text-white uppercase hover:border-white"
+                    LET&apos;S BUILD WHAT&apos;S NEXT.
+                  </p>
+
+                  <p
+                    className="mt-3 max-w-xl text-sm leading-relaxed text-zinc-300 sm:text-base"
+                    style={{ opacity: ctaReveal }}
                   >
-                    GitHub
-                    <ArrowUpRight size={14} />
-                  </a>
-                  <a
-                    href={PORTFOLIO.identity.companyUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-2 rounded-full border border-white/20 px-6 py-3 font-mono text-xs font-semibold tracking-[0.12em] text-white uppercase hover:border-white"
+                    {PORTFOLIO.contact.description}
+                  </p>
+
+                  <div
+                    className="mt-8 flex flex-wrap items-center gap-3"
+                    style={{
+                      opacity: ctaReveal,
+                      transform: `translate3d(0, ${(1 - ctaReveal) * 14}px, 0)`,
+                    }}
                   >
-                    QueueFree
-                    <ArrowUpRight size={14} />
-                  </a>
-                  <button
-                    type="button"
-                    onClick={handleCopyEmail}
-                    className="inline-flex items-center gap-2 rounded-full border border-white/20 px-5 py-3 font-mono text-xs tracking-[0.12em] text-zinc-200 uppercase hover:border-[#ff3b1d] hover:text-[#ff3b1d]"
-                  >
-                    {copied ? <Check size={14} className="text-emerald-400" /> : <Copy size={14} />}
-                    {copied ? PORTFOLIO.contact.copiedLabel : PORTFOLIO.contact.secondaryCta}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => jumpToChapter(0)}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-white/15 px-4 py-3 font-mono text-xs tracking-[0.12em] text-zinc-400 uppercase hover:border-white hover:text-white"
-                  >
-                    Back to top
-                    <ArrowUp size={13} />
-                  </button>
+                    <a
+                      href={PORTFOLIO.identity.linkedin}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-2 rounded-full bg-[#ff3b1d] px-6 py-3 font-mono text-xs font-semibold tracking-[0.12em] text-white uppercase hover:bg-[#ff563a]"
+                    >
+                      LinkedIn
+                      <ArrowUpRight size={14} />
+                    </a>
+                    <a
+                      href={PORTFOLIO.identity.github}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-2 rounded-full border border-white/20 px-6 py-3 font-mono text-xs font-semibold tracking-[0.12em] text-white uppercase hover:border-white"
+                    >
+                      GitHub
+                      <ArrowUpRight size={14} />
+                    </a>
+                    <a
+                      href={PORTFOLIO.identity.companyUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-2 rounded-full border border-white/20 px-6 py-3 font-mono text-xs font-semibold tracking-[0.12em] text-white uppercase hover:border-white"
+                    >
+                      QueueFree
+                      <ArrowUpRight size={14} />
+                    </a>
+                    <button
+                      type="button"
+                      onClick={handleCopyEmail}
+                      className="inline-flex items-center gap-2 rounded-full border border-white/20 px-5 py-3 font-mono text-xs tracking-[0.12em] text-zinc-200 uppercase hover:border-[#ff3b1d] hover:text-[#ff3b1d]"
+                    >
+                      {copied ? <Check size={14} className="text-emerald-400" /> : <Copy size={14} />}
+                      {copied ? PORTFOLIO.contact.copiedLabel : PORTFOLIO.contact.secondaryCta}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => jumpToChapter(0)}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-white/15 px-4 py-3 font-mono text-xs tracking-[0.12em] text-zinc-400 uppercase hover:border-white hover:text-white"
+                    >
+                      Back to top
+                      <ArrowUp size={13} />
+                    </button>
+                  </div>
                 </div>
               </div>
-            </div>
-          )}
+            );
+          })()}
 
           {/* Bottom-Right Scroll Cue (Hidden during opening intro) */}
           <div

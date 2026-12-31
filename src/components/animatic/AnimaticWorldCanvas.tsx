@@ -264,11 +264,6 @@ export function AnimaticWorldCanvas({
       metalness: 0.85,
       roughness: 0.24,
     });
-    const shards: THREE.Mesh[] = Array.from({ length: 7 }, () => {
-      const m = new THREE.Mesh(shardGeo, shardMat);
-      finaleGroup.add(m);
-      return m;
-    });
     const dummyObj = new THREE.Object3D();
 
     const getTier = (vw: number, maxN: number) => {
@@ -624,35 +619,8 @@ export function AnimaticWorldCanvas({
         }
       }
 
-      // Genuine 3D Finale Monolith Convergence: 7 brushed-titanium chapter shards spiral and lock around the glowing vermilion I
-      if (horizonMix > 0.01) {
-        finaleGroup.visible = true;
-        const lock = THREE.MathUtils.smoothstep(horizonMix, 0.15, 0.95);
-        const shiftRight = window.innerWidth >= 1024 ? 0.72 : 0.0;
-        finaleGroup.position.set(shiftRight, 0.02, -0.15);
-        finaleGroup.rotation.y = Math.sin(elapsed * 0.28) * 0.18 + (1 - lock) * 1.1;
-        monoPillar.scale.set(1, 0.08 + lock * 0.92, 1);
-        monoTopBar.position.y = 0.22 + lock * 0.22;
-        monoBotBar.position.y = -0.22 - lock * 0.22;
-        monoTopBar.scale.set(0.2 + lock * 0.8, 1, 1);
-        monoBotBar.scale.set(0.2 + lock * 0.8, 1, 1);
-        monoMat.emissiveIntensity = 0.95 + lock * 0.65;
-
-        shards.forEach((sh, i) => {
-          const angle = (i / shards.length) * Math.PI * 2 + (1 - lock) * 3.8 + elapsed * 0.22 * (1 - lock);
-          const radius = THREE.MathUtils.lerp(1.45, 0.02, lock);
-          const targetY = ((i - 3) / 3) * 0.34;
-          sh.position.set(
-            Math.cos(angle) * radius,
-            THREE.MathUtils.lerp(Math.sin(i * 1.6) * 0.75, targetY, lock),
-            Math.sin(angle) * radius
-          );
-          sh.rotation.set((1 - lock) * 0.9, -angle + lock * 0.0, (1 - lock) * 0.5);
-          sh.scale.set(THREE.MathUtils.lerp(1.1, 0.42 + (i === 3 ? 0.3 : 0), lock), 1, 1);
-        });
-      } else {
-        finaleGroup.visible = false;
-      }
+      // Keep 3D monolith hidden so the exact DOM vermilion I glyph owns the Finale identity loop (zero duplication)
+      finaleGroup.visible = false;
 
       if (cutoutMat && cutoutMesh) {
         const revealVal = THREE.MathUtils.clamp((st.heroReveal - 0.56) / 0.42, 0, 1);
