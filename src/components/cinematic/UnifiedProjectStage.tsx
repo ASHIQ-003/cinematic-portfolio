@@ -803,30 +803,94 @@ export function UnifiedProjectStage({ stageProgress, active }: UnifiedStageProps
       const hFov = 2 * Math.atan(Math.tan(vFov / 2) * camera.aspect);
       const minFov = Math.min(vFov, hFov);
 
-      // Hide all 7 asset roots cleanly, then show active chapter
+      // Reset root offsets deterministically before rendering so reverse scrolling is 100% artifact-free
+      if (blParityX) {
+        blParityX.root.visible = false;
+        blParityX.root.position.set(0, 0, 0);
+      }
+      if (blLoanTrack) {
+        blLoanTrack.root.visible = false;
+        blLoanTrack.root.position.set(0, 0, 0);
+      }
+      if (blTurboRoot) {
+        blTurboRoot.visible = false;
+        blTurboRoot.position.set(0, 0, 0);
+        blTurboRoot.scale.set(1, 1, 1);
+      }
+      if (blReadLips) {
+        blReadLips.root.visible = false;
+        blReadLips.root.position.set(0, 0, 0);
+        blReadLips.root.scale.set(1, 1, 1);
+      }
       if (blHospRoot) blHospRoot.visible = false;
       hospitalGroup.visible = false;
-      if (blTurboRoot) blTurboRoot.visible = false;
       engineGroup.visible = false;
-      if (blParityX) blParityX.root.visible = false;
-      if (blLoanTrack) blLoanTrack.root.visible = false;
-      if (blReadLips) blReadLips.root.visible = false;
       if (blFoodBiz) blFoodBiz.root.visible = false;
       if (blOrganBridge) blOrganBridge.root.visible = false;
+
+      // TRUE DUAL-MODEL MATCH CUTS (both outgoing & incoming GLBs stay visible & aligned simultaneously!)
+      const inParityToLoan = Boolean(blParityX && blLoanTrack && idxF >= 1.88 && idxF <= 2.12);
+      const inTurboToLips = Boolean(blTurboRoot && blReadLips && idxF >= 3.88 && idxF <= 4.12);
 
       // v1.1 P0: Unique motivated 3D match-cut transition envelopes per seam (matching camera axes & momentum)
       const seamOut = smoothstepFloat(0.88, 1.0, lp);
       const seamIn = 1 - smoothstepFloat(0.0, 0.12, lp);
-      const seamDip = chapIdx > 0 || lp > 0.5 ? Math.max(seamIn * (chapIdx > 0 ? 1 : 0), seamOut * (chapIdx < 6 ? 1 : 0)) : 0;
+      const seamDip =
+        inParityToLoan || inTurboToLips
+          ? 0
+          : chapIdx > 0 || lp > 0.5
+            ? Math.max(seamIn * (chapIdx > 0 ? 1 : 0), seamOut * (chapIdx < 6 ? 1 : 0))
+            : 0;
       iBeamMat.opacity = 0;
       renderer.toneMappingExposure = lerp(renderer.toneMappingExposure, prof.exp * (1 - seamDip * 0.22), 0.14);
 
       // Matched lens FOV breathing across seams (preserves focal energy from outgoing -> incoming shot)
       targetFov = chapIdx === 3 ? 34 - Math.sin(lp * Math.PI) * 5.2 : chapIdx === 4 ? 30 : 34;
-      if (seamIn > 0.01 && chapIdx > 0) targetFov += seamIn * 4.5;
-      if (seamOut > 0.01 && chapIdx < 6) targetFov -= seamOut * 3.5;
+      if (!inParityToLoan && !inTurboToLips) {
+        if (seamIn > 0.01 && chapIdx > 0) targetFov += seamIn * 4.5;
+        if (seamOut > 0.01 && chapIdx < 6) targetFov -= seamOut * 3.5;
+      }
 
-      if (chapIdx === 0) {
+      if (inParityToLoan && blParityX && blLoanTrack) {
+        // MATCH CUT 1: ParityX -> LoanTrack (simultaneous lateral document handoff along shared screen plane)
+        const u = smoothstepFloat(1.88, 2.12, idxF);
+        const spread = Math.max(blParityX.radius, blLoanTrack.radius) * 2.55;
+        blParityX.root.visible = true;
+        blLoanTrack.root.visible = true;
+        blParityX.root.position.set(-u * spread, 0, 0);
+        blLoanTrack.root.position.set((1 - u) * spread, 0, 0);
+
+        const matchDist = (Math.max(blParityX.radius, blLoanTrack.radius) / Math.sin(minFov / 2)) * 0.96;
+        const cx = lerp(blParityX.center.x, blLoanTrack.center.x, u);
+        const cy = lerp(blParityX.center.y, blLoanTrack.center.y, u);
+        const cz = lerp(blParityX.center.z, blLoanTrack.center.z, u);
+        camGoalPos.set(cx, cy + matchDist * 0.68, cz + matchDist * 0.72);
+        camGoalLook.set(cx, cy + 0.16, cz);
+        targetFov = 32;
+        accentLight.position.set(0, 0.95, 0.45);
+      } else if (inTurboToLips && blTurboRoot && blReadLips) {
+        // MATCH CUT 2: TurbofanGuard -> ReadLips (circular rotor aperture aligns on shared Z axis into head silhouette)
+        const u = smoothstepFloat(3.88, 4.12, idxF);
+        blTurboRoot.visible = true;
+        blReadLips.root.visible = true;
+
+        // Turbofan expands outward along Z toward camera while ReadLips scales cleanly up from the circular core
+        const turboPull = u * 2.2;
+        blTurboRoot.position.set(0, 0, turboPull);
+        blTurboRoot.scale.setScalar(1 + u * 0.55);
+        blTurboRoot.visible = u < 0.78;
+
+        const lipsEnter = smoothstepFloat(0.18, 0.92, u);
+        blReadLips.root.position.set(0, 0, lerp(-1.8, 0, lipsEnter));
+        blReadLips.root.scale.setScalar(lerp(0.68, 1.0, lipsEnter));
+
+        const matchDist = (blReadLips.radius / Math.sin(minFov / 2)) * 1.04;
+        const cy = lerp(blTurboCenter.y, blReadLips.center.y, u);
+        camGoalPos.set(0, cy + 0.08, matchDist);
+        camGoalLook.set(0, cy, 0);
+        targetFov = lerp(34, 30, u);
+        accentLight.position.set(lerp(0, 1.5, u), 0.1, 1.3);
+      } else if (chapIdx === 0) {
         accentLight.position.set(2.3, 1.5, 0);
 
         const qProg = clamp01(idxF);
