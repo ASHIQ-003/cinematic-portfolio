@@ -80,6 +80,9 @@ export function CinematicFilmExperience() {
   const [modalProjectId, setModalProjectId] = useState<string | null>(null);
   const wasAutoPlayingRef = useRef(false);
   const archivePausedRef = useRef(false);
+  // Independent float64 playback accumulator prevents subpixel scroll rounding stalls at 60/120/144 Hz
+  const autoProgressRef = useRef(0);
+  const isAutoScrollingRef = useRef(false);
 
   const openCaseStudy = useCallback(
     (explicitId?: string) => {
@@ -269,11 +272,7 @@ export function CinematicFilmExperience() {
     lenisRef.current = lenis;
     lenis.scrollTo(0, { immediate: true, force: true });
 
-    const onScroll = () => {
-      const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
-      const p = clamp01(window.scrollY / maxScroll);
-      setProgress(p);
-
+    const applyWorldState = (p: number) => {
       if (p <= 0.278) {
         // Gentle Hero portrait exit (0 -> 0.032) so dense white particles never obscure face before About Me fades in.
         // Engineering Mind Neural Manifold -> Hospital Morph resumes cleanly AFTER Vision fades out (0.208 -> 0.278).
@@ -297,6 +296,16 @@ export function CinematicFilmExperience() {
         worldStateRef.current.hospitalMix = 0;
         worldStateRef.current.particleFade = 1;
       }
+    };
+
+    const onScroll = () => {
+      // Ignore native scroll events fired by our float64 autoplay loop so Lenis/rounding never overwrites accumulator
+      if (isAutoScrollingRef.current) return;
+      const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+      const p = clamp01(window.scrollY / maxScroll);
+      autoProgressRef.current = p;
+      setProgress(p);
+      applyWorldState(p);
     };
 
     lenis.on("scroll", onScroll);
@@ -347,21 +356,43 @@ export function CinematicFilmExperience() {
   }, []);
 
   // Adaptive Chapter-Specific Director Playback (Showreel ~1:50 vs Full Experience ~5:04)
-  // Auto-pauses upon entering Engineering Archive so visitors can explore all 15 projects freely.
+  // Uses an independent float64 progress accumulator so subpixel increments never round down to 0 at 60/120/144 Hz.
   useEffect(() => {
-    if (!autoPlay) return;
+    if (!autoPlay) {
+      isAutoScrollingRef.current = false;
+      lenisRef.current?.start();
+      return;
+    }
+
+    const lenis = lenisRef.current;
+    lenis?.stop();
+    isAutoScrollingRef.current = true;
+
+    const maxInit = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+    autoProgressRef.current = clamp01(window.scrollY / maxInit);
+    let lastRoundedY = Math.round(window.scrollY);
     let rafId = 0;
     let last = performance.now();
 
+    const cancelOnManualInput = () => {
+      isAutoScrollingRef.current = false;
+      setAutoPlay(false);
+    };
+    window.addEventListener("wheel", cancelOnManualInput, { passive: true });
+    window.addEventListener("touchstart", cancelOnManualInput, { passive: true });
+
     const step = (now: number) => {
-      const dt = Math.min(0.05, (now - last) / 1000);
+      if (!isAutoScrollingRef.current) return;
+      const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
       last = now;
+
       const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
-      const currentP = clamp01(window.scrollY / maxScroll);
+      const currentP = autoProgressRef.current;
       const seg = getSegmentAt(currentP);
 
       if (seg.autoPauseOnEnter && !archivePausedRef.current) {
         archivePausedRef.current = true;
+        isAutoScrollingRef.current = false;
         setAutoPlay(false);
         return;
       }
@@ -382,18 +413,50 @@ export function CinematicFilmExperience() {
       }
 
       const dp = getPlaybackRate(currentP, playbackMode, activeBeatWords) * dt;
-      const nextY = window.scrollY + maxScroll * dp;
-      if (nextY >= maxScroll) {
-        window.scrollTo(0, maxScroll);
+      const nextP = clamp01(currentP + dp);
+      autoProgressRef.current = nextP;
+      setProgress(nextP);
+
+      // Keep persistent WebGL world in sync with float64 progress
+      if (nextP <= 0.278) {
+        worldStateRef.current.progress =
+          nextP <= 0.04
+            ? (nextP / 0.04) * 0.032
+            : 0.08 + clamp01((nextP - 0.208) / (0.278 - 0.208)) * 0.22;
+        worldStateRef.current.hospitalMix = smoothstep(0.224, 0.265, nextP);
+        worldStateRef.current.particleFade = smoothstep(0.262, 0.278, nextP);
+      } else if (nextP >= 0.94) {
+        worldStateRef.current.progress = 0.78 + smoothstep(0.94, 0.99, nextP) * 0.22;
+        worldStateRef.current.hospitalMix = 0;
+        worldStateRef.current.particleFade = 0.35;
+      } else {
+        worldStateRef.current.progress = 0.56;
+        worldStateRef.current.hospitalMix = 0;
+        worldStateRef.current.particleFade = 1;
+      }
+
+      const roundedY = Math.round(nextP * maxScroll);
+      if (roundedY !== lastRoundedY) {
+        lastRoundedY = roundedY;
+        window.scrollTo({ top: roundedY, behavior: "instant" });
+      }
+
+      if (nextP >= 1) {
+        isAutoScrollingRef.current = false;
         setAutoPlay(false);
         return;
       }
-      window.scrollTo(0, nextY);
       rafId = requestAnimationFrame(step);
     };
 
     rafId = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(rafId);
+    return () => {
+      cancelAnimationFrame(rafId);
+      window.removeEventListener("wheel", cancelOnManualInput);
+      window.removeEventListener("touchstart", cancelOnManualInput);
+      isAutoScrollingRef.current = false;
+      lenis?.start();
+    };
   }, [autoPlay, playbackMode]);
 
   const jumpToChapter = useCallback((targetRatio: number) => {
@@ -589,7 +652,9 @@ export function CinematicFilmExperience() {
             >
               {autoPlay ? <Pause size={10} /> : <Play size={10} />}
               <span className="hidden sm:inline">
-                {autoPlay ? "Pause" : playbackMode === "showreel" ? "Play Reel" : "Play Full"}
+                {autoPlay
+                  ? `Pause ${playbackMode === "showreel" ? "Reel" : "Full"}`
+                  : `${playbackMode === "showreel" ? "Play Reel" : "Play Full"} · ${getTotalDurationLabel(playbackMode)}`}
               </span>
             </button>
 
