@@ -849,7 +849,7 @@ export function CinematicFilmExperience() {
                 active={projectStageOpacity > 0.02}
               />
 
-              {/* v1.1 Approved Blender Cycles Document-to-Document Match Cut (ParityX -> LoanTrack) */}
+              {/* v1.1 Approved Frozen Blender Cycles Document-to-Document Match Cut (ParityX -> LoanTrack) */}
               {(() => {
                 const idxF = projectStageProgress * PORTFOLIO.projects.length;
                 const bridgePreload = idxF >= 1.35 && idxF <= 2.45;
@@ -860,6 +860,25 @@ export function CinematicFilmExperience() {
                     key="/bridges/parityx-loantrack-v4"
                     basePath="/bridges/parityx-loantrack-v4"
                     frameCount={60}
+                    progress={bridgeProgress}
+                    visible={bridgeVisible}
+                    preload={bridgePreload}
+                    maxCache={8}
+                  />
+                );
+              })()}
+
+              {/* v1.1 TurbofanGuard -> ReadLips v1 Proof (Mechanical Blade Tips -> Facial Lip Landmarks) */}
+              {(() => {
+                const idxF = projectStageProgress * PORTFOLIO.projects.length;
+                const bridgePreload = idxF >= 3.35 && idxF <= 4.45;
+                const bridgeVisible = idxF >= 3.88 && idxF <= 4.12;
+                const bridgeProgress = clamp01((idxF - 3.88) / (4.12 - 3.88));
+                return (
+                  <TransitionBridgeOverlay
+                    key="/bridges/turbofan-readlips-v1"
+                    basePath="/bridges/turbofan-readlips-v1"
+                    frameCount={90}
                     progress={bridgeProgress}
                     visible={bridgeVisible}
                     preload={bridgePreload}

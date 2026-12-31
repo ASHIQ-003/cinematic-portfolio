@@ -868,27 +868,21 @@ export function UnifiedProjectStage({ stageProgress, active }: UnifiedStageProps
         camera.fov = 34;
         camera.updateProjectionMatrix();
       } else if (inTurboToLips && blTurboRoot && blReadLips) {
-        // MATCH CUT 2: TurbofanGuard -> ReadLips (circular rotor aperture aligns on shared Z axis into head silhouette)
-        const u = smoothstepFloat(3.88, 4.12, idxF);
-        blTurboRoot.visible = true;
-        blReadLips.root.visible = true;
-
-        // Turbofan expands outward along Z toward camera while ReadLips scales cleanly up from the circular core
-        const turboPull = u * 2.2;
-        blTurboRoot.position.set(0, 0, turboPull);
-        blTurboRoot.scale.setScalar(1 + u * 0.55);
-        blTurboRoot.visible = u < 0.78;
-
-        const lipsEnter = smoothstepFloat(0.18, 0.92, u);
-        blReadLips.root.position.set(0, 0, lerp(-1.8, 0, lipsEnter));
-        blReadLips.root.scale.setScalar(lerp(0.68, 1.0, lipsEnter));
-
-        const matchDist = (blReadLips.radius / Math.sin(minFov / 2)) * 1.04;
-        const cy = lerp(blTurboCenter.y, blReadLips.center.y, u);
-        camGoalPos.set(0, cy + 0.08, matchDist);
-        camGoalLook.set(0, cy, 0);
-        targetFov = lerp(34, 30, u);
-        accentLight.position.set(lerp(0, 1.5, u), 0.1, 1.3);
+        // Hold exact calibrated camera & FOV behind the Turbofan->ReadLips v1 Blender bridge (zero entry/exit jump)
+        if (idxF < 4.0) {
+          blTurboRoot.visible = true;
+          camGoalPos.set(0, 0.35, 5.8);
+          camGoalLook.set(0, 0, 0.5);
+        } else {
+          blReadLips.root.visible = true;
+          camGoalPos.set(0, 0.08, 4.45);
+          camGoalLook.set(0, -0.08, 0.15);
+        }
+        targetFov = 34;
+        camera.position.copy(camGoalPos);
+        camCurrLook.copy(camGoalLook);
+        camera.fov = 34;
+        camera.updateProjectionMatrix();
       } else if (chapIdx === 0) {
         accentLight.position.set(2.3, 1.5, 0);
 
@@ -1082,12 +1076,21 @@ export function UnifiedProjectStage({ stageProgress, active }: UnifiedStageProps
           const closeIn = Math.sin(smoothstepFloat(0.16, 0.84, cp) * Math.PI) * 0.10;
           const angle = lerp(0.38, 1.08, cp) + Math.sin(t * 0.32) * 0.03;
           const dist = baseDist * (1.0 - closeIn + explodeCurve * 0.34);
+          // Smoothly lock into exact Turbofan->ReadLips v1 bridge Frame 0 pose over cp ∈ [0.68, 0.88]
+          const bridgeEntry = smoothstepFloat(0.68, 0.88, cp);
+          const rawPosX = blTurboCenter.x + Math.sin(angle) * dist;
+          const rawPosY = blTurboCenter.y + lerp(0.22, 0.12, cp) * dist;
+          const rawPosZ = blTurboCenter.z + Math.cos(angle) * dist;
           camGoalPos.set(
-            blTurboCenter.x + Math.sin(angle) * dist,
-            blTurboCenter.y + lerp(0.22, 0.12, cp) * dist,
-            blTurboCenter.z + Math.cos(angle) * dist
+            lerp(rawPosX, 0, bridgeEntry),
+            lerp(rawPosY, 0.35, bridgeEntry),
+            lerp(rawPosZ, 5.8, bridgeEntry)
           );
-          camGoalLook.set(blTurboCenter.x, blTurboCenter.y, blTurboCenter.z);
+          camGoalLook.set(
+            lerp(blTurboCenter.x, 0, bridgeEntry),
+            lerp(blTurboCenter.y, 0, bridgeEntry),
+            lerp(blTurboCenter.z, 0.5, bridgeEntry)
+          );
         } else {
           engineGroup.visible = true;
           if (airflowPts.parent !== engineGroup) {
@@ -1147,12 +1150,21 @@ export function UnifiedProjectStage({ stageProgress, active }: UnifiedStageProps
         const dist = lerp(baseDist * 1.02, baseDist * 0.68, zoom);
         const angle = lerp(-0.48, 0.34, lp) + Math.sin(t * 0.4) * 0.04;
         const ty = lerp(blReadLips.center.y + 0.02, blReadLips.center.y - 0.24, zoom);
+        // Smoothly release from exact Turbofan->ReadLips v1 bridge Frame 89 pose over lp ∈ [0.12, 0.34]
+        const bridgeExit = smoothstepFloat(0.12, 0.34, lp);
+        const rawPosX = blReadLips.center.x + Math.sin(angle) * dist;
+        const rawPosY = ty + 0.08;
+        const rawPosZ = blReadLips.center.z + Math.cos(angle) * dist;
         camGoalPos.set(
-          blReadLips.center.x + Math.sin(angle) * dist,
-          ty + 0.08,
-          blReadLips.center.z + Math.cos(angle) * dist
+          lerp(0, rawPosX, bridgeExit),
+          lerp(0.08, rawPosY, bridgeExit),
+          lerp(4.45, rawPosZ, bridgeExit)
         );
-        camGoalLook.set(blReadLips.center.x, ty, blReadLips.center.z + 0.28);
+        camGoalLook.set(
+          lerp(0, blReadLips.center.x, bridgeExit),
+          lerp(-0.08, ty, bridgeExit),
+          lerp(0.15, blReadLips.center.z + 0.28, bridgeExit)
+        );
       } else if (chapIdx === 5 && blFoodBiz) {
         // 06 · FOODBIZ AI (Sequential FSSAI tier elevation with elastic settle + warm-to-cyan decision light shift)
         blFoodBiz.root.visible = true;
