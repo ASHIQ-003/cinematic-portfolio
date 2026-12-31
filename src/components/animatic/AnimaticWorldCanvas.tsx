@@ -212,11 +212,62 @@ export function AnimaticWorldCanvas({
     let neuralLines: THREE.LineSegments | null = null;
     let lineGeo: THREE.BufferGeometry | null = null;
     let lineMat: THREE.LineBasicMaterial | null = null;
+    let hubInstanced: THREE.InstancedMesh | null = null;
+    let hubGeo: THREE.IcosahedronGeometry | null = null;
+    let hubMat: THREE.MeshStandardMaterial | null = null;
+    let pulseInstanced: THREE.InstancedMesh | null = null;
+    let pulseGeo: THREE.SphereGeometry | null = null;
+    let pulseMat: THREE.MeshBasicMaterial | null = null;
+    const edgePairs: [THREE.Vector3, THREE.Vector3][] = [];
+    const neuralHubPositions: THREE.Vector3[] = [];
     let cutoutMesh: THREE.Mesh | null = null;
     let cutoutGeo: THREE.PlaneGeometry | null = null;
     let cutoutMat: THREE.ShaderMaterial | null = null;
     let cutoutTex: THREE.Texture | null = null;
     let activeCount = 0;
+
+    // 3D Lighting for sculpted neural hubs & Finale I Monolith shards
+    const hemi3d = new THREE.HemisphereLight(0xf8fafc, 0x090b10, 0.9);
+    scene.add(hemi3d);
+    const key3d = new THREE.DirectionalLight(0xffffff, 2.4);
+    key3d.position.set(3.5, 4.2, 4.0);
+    scene.add(key3d);
+    const verm3d = new THREE.PointLight(0xff3b1d, 4.2, 8.0);
+    verm3d.position.set(0.8, 0.2, 1.4);
+    scene.add(verm3d);
+
+    // Genuine 3D Finale Monolith Group: 7 brushed-titanium chapter shards spiraling into a glowing vermilion I
+    const finaleGroup = new THREE.Group();
+    finaleGroup.visible = false;
+    scene.add(finaleGroup);
+    const monoPillarGeo = new THREE.BoxGeometry(0.055, 0.88, 0.055);
+    const monoBarGeo = new THREE.BoxGeometry(0.24, 0.032, 0.06);
+    const monoMat = new THREE.MeshStandardMaterial({
+      color: 0xff3b1d,
+      emissive: 0xff3b1d,
+      emissiveIntensity: 1.35,
+      metalness: 0.45,
+      roughness: 0.22,
+    });
+    const monoPillar = new THREE.Mesh(monoPillarGeo, monoMat);
+    const monoTopBar = new THREE.Mesh(monoBarGeo, monoMat);
+    const monoBotBar = new THREE.Mesh(monoBarGeo, monoMat);
+    monoTopBar.position.y = 0.44;
+    monoBotBar.position.y = -0.44;
+    finaleGroup.add(monoPillar, monoTopBar, monoBotBar);
+
+    const shardGeo = new THREE.BoxGeometry(0.32, 0.055, 0.045);
+    const shardMat = new THREE.MeshStandardMaterial({
+      color: 0xcbd5e1,
+      metalness: 0.85,
+      roughness: 0.24,
+    });
+    const shards: THREE.Mesh[] = Array.from({ length: 7 }, () => {
+      const m = new THREE.Mesh(shardGeo, shardMat);
+      finaleGroup.add(m);
+      return m;
+    });
+    const dummyObj = new THREE.Object3D();
 
     const getTier = (vw: number, maxN: number) => {
       const cores = navigator.hardwareConcurrency || 4;
@@ -376,12 +427,14 @@ export function AnimaticWorldCanvas({
         points = new THREE.Points(ptGeo, ptMat);
         scene.add(points);
 
-        // Synaptic edge lines connecting organic neural hubs
+        // Synaptic edge lines connecting organic neural hubs + sculpted 3D hub nodes + traveling signal pulses
         const edgeVerts: number[] = [];
         for (let a = 0; a < hubCount; a++) {
+          neuralHubPositions.push(hubs[a].clone());
           for (let b = a + 1; b < hubCount; b++) {
             if (hubs[a].distanceTo(hubs[b]) < 0.88) {
               edgeVerts.push(hubs[a].x, hubs[a].y, hubs[a].z, hubs[b].x, hubs[b].y, hubs[b].z);
+              edgePairs.push([hubs[a].clone(), hubs[b].clone()]);
             }
           }
         }
@@ -394,6 +447,31 @@ export function AnimaticWorldCanvas({
         });
         neuralLines = new THREE.LineSegments(lineGeo, lineMat);
         scene.add(neuralLines);
+
+        hubGeo = new THREE.IcosahedronGeometry(0.028, 1);
+        hubMat = new THREE.MeshStandardMaterial({
+          color: 0xdbeafe,
+          emissive: 0xff3b1d,
+          emissiveIntensity: 0.45,
+          metalness: 0.72,
+          roughness: 0.25,
+          transparent: true,
+          opacity: 0,
+        });
+        hubInstanced = new THREE.InstancedMesh(hubGeo, hubMat, hubCount);
+        hubInstanced.visible = false;
+        scene.add(hubInstanced);
+
+        const pulseCount = Math.min(48, Math.max(12, edgePairs.length));
+        pulseGeo = new THREE.SphereGeometry(0.014, 8, 8);
+        pulseMat = new THREE.MeshBasicMaterial({
+          color: 0xff3b1d,
+          transparent: true,
+          opacity: 0,
+        });
+        pulseInstanced = new THREE.InstancedMesh(pulseGeo, pulseMat, pulseCount);
+        pulseInstanced.visible = false;
+        scene.add(pulseInstanced);
 
         // SDF-dissolved Studio Portrait Cutout (aligned 1:1 with centered Option B)
         const loader = new THREE.TextureLoader();
@@ -460,13 +538,15 @@ export function AnimaticWorldCanvas({
         Math.sin(THREE.MathUtils.clamp(hospitalMix, 0, 1) * Math.PI) * 0.55 +
         Math.sin(THREE.MathUtils.clamp((p - 0.76) / 0.18, 0, 1) * Math.PI) * 0.55;
 
-      // Smooth camera path: pull back for Neural Network, then fly forward through a neural hub into Hospital OPD
-      const targetCamZ = 2.75 + neuralMix * 0.42 - hospitalMix * 0.65 + horizonMix * 0.35;
+      // Smooth 3D camera path: pull back for Neural Architecture, dive through central hub into Hospital OPD, pull wide for Finale Monolith
+      const targetCamZ = 2.75 + neuralMix * 0.42 - hospitalMix * 1.15 + horizonMix * 0.48;
       camera.position.z += (targetCamZ - camera.position.z) * 0.08;
       const safeMX = Math.abs(st.mouseX) > 2 ? 0 : st.mouseX;
       const safeMY = Math.abs(st.mouseY) > 2 ? 0 : st.mouseY;
       camera.position.x += (safeMX * 0.08 - camera.position.x) * 0.06;
       camera.position.y += (safeMY * 0.05 - camera.position.y) * 0.06;
+      // Subtle motivated roll during neural-to-hospital camera dive
+      camera.rotation.z += (Math.sin(hospitalMix * Math.PI) * 0.045 - camera.rotation.z) * 0.08;
 
       if (ptMat && points) {
         const stageDim =
@@ -501,10 +581,75 @@ export function AnimaticWorldCanvas({
           THREE.MathUtils.smoothstep(p, 0.06, 0.14) *
           (1 - THREE.MathUtils.smoothstep(p, 0.32, 0.42)) *
           (1 - hospitalMix);
-        lineMat.opacity = lineAlpha * 0.85;
+        lineMat.opacity = lineAlpha * 0.82;
         neuralLines.visible = lineAlpha > 0.005;
         neuralLines.position.x = points?.position.x ?? 0;
         neuralLines.rotation.y = points?.rotation.y ?? 0;
+
+        if (hubInstanced && hubMat && neuralHubPositions.length > 0) {
+          hubInstanced.visible = lineAlpha > 0.005;
+          hubMat.opacity = lineAlpha * 0.95;
+          hubInstanced.position.x = neuralLines.position.x;
+          hubInstanced.rotation.y = neuralLines.rotation.y;
+          const hubAssemble = THREE.MathUtils.smoothstep(p, 0.05, 0.18);
+          for (let i = 0; i < neuralHubPositions.length; i++) {
+            const hp = neuralHubPositions[i];
+            const s = (0.65 + (i % 3) * 0.32) * hubAssemble * (1 + Math.sin(elapsed * 2.4 + i) * 0.12);
+            dummyObj.position.copy(hp).multiplyScalar(0.35 + hubAssemble * 0.65);
+            dummyObj.scale.setScalar(s);
+            dummyObj.rotation.set(elapsed * 0.25 + i, elapsed * 0.35, 0);
+            dummyObj.updateMatrix();
+            hubInstanced.setMatrixAt(i, dummyObj.matrix);
+          }
+          hubInstanced.instanceMatrix.needsUpdate = true;
+        }
+
+        if (pulseInstanced && pulseMat && edgePairs.length > 0) {
+          pulseInstanced.visible = lineAlpha > 0.01;
+          pulseMat.opacity = lineAlpha * 0.95;
+          pulseInstanced.position.x = neuralLines.position.x;
+          pulseInstanced.rotation.y = neuralLines.rotation.y;
+          for (let i = 0; i < pulseInstanced.count; i++) {
+            const [a, b] = edgePairs[i % edgePairs.length];
+            const u = (elapsed * (0.42 + (i % 5) * 0.08) + i * 0.17) % 1;
+            dummyObj.position.lerpVectors(a, b, u);
+            dummyObj.scale.setScalar(0.85 + Math.sin(u * Math.PI) * 0.9);
+            dummyObj.rotation.set(0, 0, 0);
+            dummyObj.updateMatrix();
+            pulseInstanced.setMatrixAt(i, dummyObj.matrix);
+          }
+          pulseInstanced.instanceMatrix.needsUpdate = true;
+        }
+      }
+
+      // Genuine 3D Finale Monolith Convergence: 7 brushed-titanium chapter shards spiral and lock around the glowing vermilion I
+      if (horizonMix > 0.01) {
+        finaleGroup.visible = true;
+        const lock = THREE.MathUtils.smoothstep(horizonMix, 0.15, 0.95);
+        const shiftRight = window.innerWidth >= 1024 ? 0.72 : 0.0;
+        finaleGroup.position.set(shiftRight, 0.02, -0.15);
+        finaleGroup.rotation.y = Math.sin(elapsed * 0.28) * 0.18 + (1 - lock) * 1.1;
+        monoPillar.scale.set(1, 0.08 + lock * 0.92, 1);
+        monoTopBar.position.y = 0.22 + lock * 0.22;
+        monoBotBar.position.y = -0.22 - lock * 0.22;
+        monoTopBar.scale.set(0.2 + lock * 0.8, 1, 1);
+        monoBotBar.scale.set(0.2 + lock * 0.8, 1, 1);
+        monoMat.emissiveIntensity = 0.95 + lock * 0.65;
+
+        shards.forEach((sh, i) => {
+          const angle = (i / shards.length) * Math.PI * 2 + (1 - lock) * 3.8 + elapsed * 0.22 * (1 - lock);
+          const radius = THREE.MathUtils.lerp(1.45, 0.02, lock);
+          const targetY = ((i - 3) / 3) * 0.34;
+          sh.position.set(
+            Math.cos(angle) * radius,
+            THREE.MathUtils.lerp(Math.sin(i * 1.6) * 0.75, targetY, lock),
+            Math.sin(angle) * radius
+          );
+          sh.rotation.set((1 - lock) * 0.9, -angle + lock * 0.0, (1 - lock) * 0.5);
+          sh.scale.set(THREE.MathUtils.lerp(1.1, 0.42 + (i === 3 ? 0.3 : 0), lock), 1, 1);
+        });
+      } else {
+        finaleGroup.visible = false;
       }
 
       if (cutoutMat && cutoutMesh) {
@@ -539,6 +684,15 @@ export function AnimaticWorldCanvas({
       ptMat?.dispose();
       lineGeo?.dispose();
       lineMat?.dispose();
+      hubGeo?.dispose();
+      hubMat?.dispose();
+      pulseGeo?.dispose();
+      pulseMat?.dispose();
+      monoPillarGeo.dispose();
+      monoBarGeo.dispose();
+      monoMat.dispose();
+      shardGeo.dispose();
+      shardMat.dispose();
       cutoutGeo?.dispose();
       cutoutMat?.dispose();
       cutoutTex?.dispose();

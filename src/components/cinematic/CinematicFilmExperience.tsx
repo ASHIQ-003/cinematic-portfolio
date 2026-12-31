@@ -181,45 +181,50 @@ export function CinematicFilmExperience() {
     introTlRef.current = tl;
 
     // Signature Continuous Glyph Sequence: DOT -> ! -> persistent red I -> ASHIQ -> I -> PORTFOLIO -> HERO
-    // Portrait stays 100% hidden (heroReveal = 0) until PORTFOLIO finishes assembling & starts rising.
+    // Real anticipation, squash-stretch strike, lean-into-travel momentum, and settled lock into PORTFOLIO.
     tl.fromTo(
       dotRef.current,
-      { scale: 0, opacity: 0, y: -14 },
-      { scale: 1, opacity: 1, y: 0, duration: 0.34, ease: "back.out(2)" }
+      { scale: 0, opacity: 0, y: -18 },
+      { scale: 1, opacity: 1, y: 0, duration: 0.34, ease: "back.out(2.4)" }
     )
+      .to(dotRef.current, { scaleX: 1.25, scaleY: 0.72, duration: 0.08, ease: "power2.in" })
       .fromTo(
         stemRef.current,
-        { scaleY: 0, opacity: 0, rotate: -9, transformOrigin: "bottom center" },
-        { scaleY: 1, opacity: 1, rotate: -9, duration: 0.34, ease: "expo.out" }
+        { scaleY: 0, scaleX: 0.85, opacity: 0, rotate: -11, transformOrigin: "bottom center" },
+        { scaleY: 1.08, scaleX: 1, opacity: 1, rotate: -11, duration: 0.3, ease: "expo.out" }
       )
-      .to(dotRef.current, { scale: 0, opacity: 0, duration: 0.16, ease: "power2.in" })
+      .to(dotRef.current, { scale: 0, opacity: 0, duration: 0.14, ease: "power2.in" })
       .to(
         stemRef.current,
-        { rotate: 0, x: ashiqIX, scaleY: 1.05, duration: 0.38, ease: "expo.inOut" },
+        { rotate: 0, x: ashiqIX, scaleY: 1, duration: 0.4, ease: "expo.inOut" },
         "<"
       )
-      .set(traveler, { x: ashiqIX, opacity: 1 })
+      .set(traveler, { x: ashiqIX, opacity: 1, scaleY: 1.08 })
       .set(stemRef.current, { opacity: 0 })
+      .to(traveler, { scaleY: 1, duration: 0.18, ease: "back.out(2)" })
       .fromTo(
         ashiqOthers,
-        { yPercent: 105, opacity: 0 },
-        { yPercent: 0, opacity: 1, duration: 0.42, stagger: 0.04, ease: "expo.out" },
-        "-=0.04"
+        { yPercent: 108, opacity: 0 },
+        { yPercent: 0, opacity: 1, duration: 0.44, stagger: { each: 0.038, from: "center" }, ease: "expo.out" },
+        "-=0.14"
       )
-      .to({}, { duration: 0.24 })
+      .to({}, { duration: 0.26 })
       .to(ashiqOthers, {
-        yPercent: -105,
+        yPercent: -108,
         opacity: 0,
-        duration: 0.34,
-        stagger: 0.025,
+        duration: 0.32,
+        stagger: { each: 0.022, from: "edges" },
         ease: "expo.in",
       })
-      .to(traveler, { x: portIX, duration: 0.5, ease: "expo.inOut" }, "-=0.08")
+      // Persistent red I leans forward into motion, overshoots slightly, then snaps cleanly into PORTFOLIO
+      .to(traveler, { rotate: -6, scaleY: 0.94, duration: 0.12, ease: "power2.in" }, "-=0.06")
+      .to(traveler, { x: portIX, rotate: 4, scaleY: 1.04, duration: 0.46, ease: "expo.inOut" })
+      .to(traveler, { rotate: 0, scaleY: 1, duration: 0.16, ease: "back.out(2.2)" })
       .fromTo(
         portOthers,
-        { yPercent: 105, opacity: 0 },
-        { yPercent: 0, opacity: 1, duration: 0.44, stagger: 0.024, ease: "expo.out" },
-        "-=0.18"
+        { yPercent: 108, opacity: 0 },
+        { yPercent: 0, opacity: 1, duration: 0.44, stagger: { each: 0.022, from: "edges" }, ease: "expo.out" },
+        "-=0.34"
       )
       .set(portI, { opacity: 1 })
       .set(traveler, { opacity: 0 })
