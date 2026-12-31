@@ -28,6 +28,12 @@ import { AboutMindChapter } from "./AboutMindChapter";
 import { CaseStudyModal } from "./CaseStudyModal";
 import { EngineeringArchive } from "./EngineeringArchive";
 import { UnifiedProjectStage } from "./UnifiedProjectStage";
+import {
+  getPlaybackRate,
+  getSegmentAt,
+  getTotalDurationLabel,
+  type PlaybackMode,
+} from "@/lib/playbackTimeline";
 
 const ASHIQ_CHARS = ["A", "S", "H", "I", "Q"];
 const PORTFOLIO_CHARS = ["P", "O", "R", "T", "F", "O", "L", "I", "O"];
@@ -68,10 +74,12 @@ export function CinematicFilmExperience() {
   const [progress, setProgress] = useState(0);
   const [introDone, setIntroDone] = useState(false);
   const [autoPlay, setAutoPlay] = useState(false);
+  const [playbackMode, setPlaybackMode] = useState<PlaybackMode>("full");
   const [copied, setCopied] = useState(false);
   const [caseStudyOpen, setCaseStudyOpen] = useState(false);
   const [modalProjectId, setModalProjectId] = useState<string | null>(null);
   const wasAutoPlayingRef = useRef(false);
+  const archivePausedRef = useRef(false);
 
   const openCaseStudy = useCallback(
     (explicitId?: string) => {
@@ -338,7 +346,8 @@ export function CinematicFilmExperience() {
     return () => window.clearTimeout(timer);
   }, []);
 
-  // Autonomous Director Film Playback (~136s across full film so About Me & every 4-beat project story read comfortably)
+  // Adaptive Chapter-Specific Director Playback (Showreel ~1:50 vs Full Experience ~5:04)
+  // Auto-pauses upon entering Engineering Archive so visitors can explore all 15 projects freely.
   useEffect(() => {
     if (!autoPlay) return;
     let rafId = 0;
@@ -348,7 +357,17 @@ export function CinematicFilmExperience() {
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
-      const nextY = window.scrollY + (maxScroll / 136) * dt;
+      const currentP = clamp01(window.scrollY / maxScroll);
+      const seg = getSegmentAt(currentP);
+
+      if (seg.autoPauseOnEnter && !archivePausedRef.current) {
+        archivePausedRef.current = true;
+        setAutoPlay(false);
+        return;
+      }
+
+      const dp = getPlaybackRate(currentP, playbackMode) * dt;
+      const nextY = window.scrollY + maxScroll * dp;
       if (nextY >= maxScroll) {
         window.scrollTo(0, maxScroll);
         setAutoPlay(false);
@@ -360,7 +379,7 @@ export function CinematicFilmExperience() {
 
     rafId = requestAnimationFrame(step);
     return () => cancelAnimationFrame(rafId);
-  }, [autoPlay]);
+  }, [autoPlay, playbackMode]);
 
   const jumpToChapter = useCallback((targetRatio: number) => {
     setAutoPlay(false);
@@ -513,13 +532,50 @@ export function CinematicFilmExperience() {
               <span className="hidden sm:inline">Replay Intro</span>
             </button>
 
+            {/* Showreel vs Full Experience Mode Toggle */}
+            <div
+              className="hidden items-center rounded-full border border-white/15 bg-black/70 p-0.5 sm:inline-flex"
+              role="group"
+              aria-label="Playback pacing mode"
+            >
+              {(["showreel", "full"] as PlaybackMode[]).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => setPlaybackMode(m)}
+                  className={`rounded-full px-2.5 py-0.5 font-mono text-[9px] tracking-[0.08em] uppercase transition-colors ${
+                    playbackMode === m
+                      ? "bg-white text-black font-semibold"
+                      : "text-zinc-400 hover:text-white"
+                  }`}
+                  title={
+                    m === "showreel"
+                      ? `Showreel (~${getTotalDurationLabel("showreel")})`
+                      : `Full Experience (~${getTotalDurationLabel("full")})`
+                  }
+                >
+                  {m === "showreel" ? "Reel" : "Full"}
+                </button>
+              ))}
+            </div>
+
             <button
               type="button"
-              onClick={() => setAutoPlay((p) => !p)}
+              onClick={() => {
+                const seg = getSegmentAt(progress);
+                if (!autoPlay && seg.autoPauseOnEnter) {
+                  archivePausedRef.current = true;
+                } else if (!autoPlay) {
+                  archivePausedRef.current = false;
+                }
+                setAutoPlay((p) => !p);
+              }}
               className="inline-flex items-center gap-1 rounded-full bg-[#ff3b1d] px-3 py-1 font-mono text-[10px] font-medium tracking-[0.1em] text-white uppercase hover:bg-[#ff563a]"
             >
               {autoPlay ? <Pause size={10} /> : <Play size={10} />}
-              <span className="hidden sm:inline">{autoPlay ? "Pause" : "Play Film"}</span>
+              <span className="hidden sm:inline">
+                {autoPlay ? "Pause" : playbackMode === "showreel" ? "Play Reel" : "Play Full"}
+              </span>
             </button>
 
             <Link
@@ -730,33 +786,37 @@ export function CinematicFilmExperience() {
                 const localBeat = (projectStageProgress * PORTFOLIO.projects.length) % 1;
                 const beatIdx = Math.min(3, Math.floor(localBeat * 4));
                 const beat = study.beats[beatIdx];
-                const infoOpacity =
-                  smoothstep(0.03, 0.10, localBeat) * (1 - smoothstep(0.91, 0.99, localBeat));
+                // Beat copy eases cleanly between beats while project name stays pinned visible at opacity 1 throughout
+                const withinBeat = (localBeat * 4) % 1;
+                const beatCopyOpacity =
+                  smoothstep(0.03, 0.11, withinBeat) * (1 - smoothstep(0.90, 0.98, withinBeat));
 
                 return (
-                  <div
-                    className="site-container pointer-events-none absolute inset-x-0 bottom-7 z-[18] flex flex-col gap-4 sm:bottom-10"
-                    style={{ opacity: infoOpacity }}
-                  >
-                    {/* Top Row: Eyebrow + Title + Beat Headline */}
-                    <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
+                  <div className="site-container pointer-events-none absolute inset-x-0 bottom-7 z-[18] flex flex-col gap-3.5 sm:bottom-10">
+                    {/* Persistent Project Identity Row (always visible across all 4 narrative beats) */}
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <span
+                        className="font-display text-lg font-extrabold tracking-tight uppercase sm:text-2xl"
+                        style={{ color: study.accentHex }}
+                      >
+                        {activeProject.titlePrimary}
+                      </span>
+                      <span className="h-1 w-1 rounded-full bg-white/40" aria-hidden="true" />
+                      <span className="font-mono text-[10px] font-semibold tracking-[0.16em] text-zinc-200 uppercase">
+                        {beat.label}
+                      </span>
+                      <span className="rounded-full border border-white/20 bg-black/80 px-2.5 py-0.5 font-mono text-[9px] tracking-[0.12em] text-zinc-200 uppercase">
+                        {study.statusTag}
+                      </span>
+                    </div>
+
+                    {/* Top Row: Beat Headline + Body + Actions */}
+                    <div
+                      className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end"
+                      style={{ opacity: beatCopyOpacity }}
+                    >
                       <div className="pointer-events-auto max-w-3xl">
-                        <div className="flex flex-wrap items-center gap-2.5">
-                          <span
-                            className="font-display text-lg font-extrabold tracking-tight uppercase sm:text-2xl"
-                            style={{ color: study.accentHex }}
-                          >
-                            {activeProject.titlePrimary}
-                          </span>
-                          <span className="h-1 w-1 rounded-full bg-white/40" aria-hidden="true" />
-                          <span className="font-mono text-[10px] font-semibold tracking-[0.16em] text-zinc-200 uppercase">
-                            {beat.label}
-                          </span>
-                          <span className="rounded-full border border-white/20 bg-black/80 px-2.5 py-0.5 font-mono text-[9px] tracking-[0.12em] text-zinc-200 uppercase">
-                            {study.statusTag}
-                          </span>
-                        </div>
-                        <h2 className="mt-1.5 font-display text-3xl leading-[0.98] font-extrabold tracking-tight text-white sm:text-5xl">
+                        <h2 className="mt-0.5 font-display text-3xl leading-[0.98] font-extrabold tracking-tight text-white sm:text-5xl">
                           {beat.headline}
                         </h2>
                         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-zinc-200 sm:text-base">
@@ -891,6 +951,12 @@ export function CinematicFilmExperience() {
           {playOpacity > 0.01 && (
             <div
               className="absolute inset-0 z-[19] flex items-center justify-center bg-[#050507]/98 pt-14"
+              onPointerDown={() => {
+                if (autoPlay) setAutoPlay(false);
+              }}
+              onFocusCapture={() => {
+                if (autoPlay) setAutoPlay(false);
+              }}
               style={{
                 opacity: playOpacity,
                 pointerEvents: playOpacity > 0.45 ? "auto" : "none",
@@ -900,7 +966,7 @@ export function CinematicFilmExperience() {
             </div>
           )}
 
-          {/* SCENE 12: ACT VI — LET'S BUILD WHAT'S NEXT. Finale */}
+          {/* SCENE 12: ACT VI — Closing Signature I Monogram + LET'S BUILD WHAT'S NEXT. Finale */}
           {finaleOpacity > 0.01 && (
             <div
               className="site-container absolute inset-0 z-[20] flex items-center pt-14"
@@ -909,9 +975,19 @@ export function CinematicFilmExperience() {
                 pointerEvents: finaleOpacity > 0.45 ? "auto" : "none",
               }}
             >
-              <div className="w-full">
-                <p className="font-mono text-[10px] tracking-[0.18em] text-[#ff3b1d] uppercase">
-                  ACT VI // {PORTFOLIO.contact.eyebrow}
+              <div className="relative w-full pl-5 sm:pl-8">
+                {/* Signature Vermilion I Monogram Vertical Axis (closes the opening DOT -> ! -> I loop) */}
+                <span
+                  aria-hidden="true"
+                  className="absolute top-1 bottom-1 left-0 w-[3px] bg-[#ff3b1d]"
+                  style={{
+                    boxShadow: "0 0 24px rgba(255,59,29,0.8)",
+                    transform: `scaleY(${finaleOpacity})`,
+                    transformOrigin: "center",
+                  }}
+                />
+                <p className="font-mono text-[10px] tracking-[0.2em] text-[#ff3b1d] uppercase">
+                  ASH<span className="font-bold text-white">I</span>Q RAHMAN S. · I QUESTION. I ENGINEER. I BUILD.
                 </p>
                 <h2 className="text-metallic mt-3 font-display text-[clamp(2.6rem,8vw,6.8rem)] leading-[0.9] font-extrabold tracking-tight uppercase">
                   {PORTFOLIO.contact.headingLines.map((line) => (
