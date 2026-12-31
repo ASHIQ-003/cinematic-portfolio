@@ -74,7 +74,8 @@ export function CinematicFilmExperience() {
   const [progress, setProgress] = useState(0);
   const [introDone, setIntroDone] = useState(false);
   const [autoPlay, setAutoPlay] = useState(false);
-  const [playbackMode, setPlaybackMode] = useState<PlaybackMode>("full");
+  // Single Play Film mode uses concise showreel pacing (~2:00); manual scrolling ALWAYS shows full documentary copy.
+  const playbackMode: PlaybackMode = "showreel";
   const [copied, setCopied] = useState(false);
   const [caseStudyOpen, setCaseStudyOpen] = useState(false);
   const [modalProjectId, setModalProjectId] = useState<string | null>(null);
@@ -615,51 +616,18 @@ export function CinematicFilmExperience() {
               <span className="hidden sm:inline">Replay Intro</span>
             </button>
 
-            {/* Showreel vs Full Experience Mode Toggle */}
-            <div
-              className="hidden items-center rounded-full border border-white/15 bg-black/70 p-0.5 sm:inline-flex"
-              role="group"
-              aria-label="Playback pacing mode"
-            >
-              {(["showreel", "full"] as PlaybackMode[]).map((m) => (
-                <button
-                  key={m}
-                  type="button"
-                  onClick={() => setPlaybackMode(m)}
-                  className={`rounded-full px-2.5 py-0.5 font-mono text-[9px] tracking-[0.08em] uppercase transition-colors ${
-                    playbackMode === m
-                      ? "bg-white text-black font-semibold"
-                      : "text-zinc-400 hover:text-white"
-                  }`}
-                  title={
-                    m === "showreel"
-                      ? `Showreel (~${getTotalDurationLabel("showreel")})`
-                      : `Full Experience (~${getTotalDurationLabel("full")})`
-                  }
-                >
-                  {m === "showreel" ? "Reel" : "Full"}
-                </button>
-              ))}
-            </div>
-
             <button
               type="button"
               onClick={() => {
-                const seg = getSegmentAt(progress);
-                if (!autoPlay && seg.autoPauseOnEnter) {
-                  archivePausedRef.current = true;
-                } else if (!autoPlay) {
-                  archivePausedRef.current = false;
-                }
+                archivePausedRef.current = false;
                 setAutoPlay((p) => !p);
               }}
-              className="inline-flex items-center gap-1 rounded-full bg-[#ff3b1d] px-3 py-1 font-mono text-[10px] font-medium tracking-[0.1em] text-white uppercase hover:bg-[#ff563a]"
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#ff3b1d] px-3.5 py-1 font-mono text-[10px] font-semibold tracking-[0.1em] text-white uppercase hover:bg-[#ff563a]"
+              title={`Play concise ~${getTotalDurationLabel("showreel")} cinematic film (manual scroll shows full explanations)`}
             >
               {autoPlay ? <Pause size={10} /> : <Play size={10} />}
               <span className="hidden sm:inline">
-                {autoPlay
-                  ? `Pause ${playbackMode === "showreel" ? "Reel" : "Full"}`
-                  : `${playbackMode === "showreel" ? "Play Reel" : "Play Full"} · ${getTotalDurationLabel(playbackMode)}`}
+                {autoPlay ? "Pause" : "Play Film"}
               </span>
             </button>
 
@@ -922,8 +890,8 @@ export function CinematicFilmExperience() {
                         <h2 className="mt-0.5 font-display text-3xl leading-[0.98] font-extrabold tracking-tight text-white sm:text-5xl">
                           {beat.headline}
                         </h2>
-                        {/* Reel mode stays crisp & visual; Full mode reveals complete engineering story + bullets */}
-                        {playbackMode === "full" && (
+                        {/* Concise editorial headline during Play Film; full documentary explanations & bullets on manual scroll / pause */}
+                        {!autoPlay && (
                           <>
                             <p className="mt-2 max-w-2xl text-sm leading-relaxed text-zinc-200 sm:text-base">
                               {beat.body}

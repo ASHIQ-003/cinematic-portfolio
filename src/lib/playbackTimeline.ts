@@ -61,7 +61,8 @@ export const PLAYBACK_SEGMENTS: TimelineSegment[] = [
     start: 0.898,
     end: 0.956,
     durationSec: { showreel: 10, full: 18 },
-    autoPauseOnEnter: true,
+    // Play Film introduces Archive smoothly and continues into Finale; manual interaction pauses immediately.
+    autoPauseOnEnter: false,
   },
   {
     id: "finale",

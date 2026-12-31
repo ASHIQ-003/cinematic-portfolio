@@ -104,9 +104,11 @@ const VERTEX_SHADER = /* glsl */ `
     // Strict screen-space bottom-12% clamp in Finale so zero particles ever cross contact heading or buttons
     float ndcY = gl_Position.y / max(gl_Position.w, 0.001);
     float horizonSafe = 1.0 - smoothstep(-0.76, -0.64, ndcY) * smoothstep(0.05, 0.25, uHorizonMix);
+    // Suppress dense particle clutter during structured 3D Neural Architecture & Finale Monolith so geometry reads cleanly
+    float neuralCalm = 1.0 - smoothstep(0.05, 0.25, uNeuralMix) * 0.78;
     vLum = aLum;
     vVermilion = clamp(step(0.84, r) * max(uNeuralMix, uHorizonMix * 0.5) + signalPulse * 0.85, 0.0, 1.0);
-    vAlpha = mix(0.32, 1.0, aLum) * smoothstep(0.0, 0.16, localAsm) * (1.0 - settleHide) * (1.0 - uStageDim * 0.84) * (1.0 - uHorizonMix * 0.78) * horizonSafe;
+    vAlpha = mix(0.32, 1.0, aLum) * smoothstep(0.0, 0.16, localAsm) * (1.0 - settleHide) * neuralCalm * (1.0 - uStageDim * 0.84) * (1.0 - uHorizonMix * 0.86) * horizonSafe;
   }
 `;
 

@@ -814,17 +814,11 @@ export function UnifiedProjectStage({ stageProgress, active }: UnifiedStageProps
       if (blFoodBiz) blFoodBiz.root.visible = false;
       if (blOrganBridge) blOrganBridge.root.visible = false;
 
-      // 3D Vermilion "I" Seam Beam wipes cleanly across camera during inter-project chapter cuts
+      // Motivated atmospheric & lens transition breathing between chapters (replaces repetitive red bar wipe)
       const seamProximity = Math.min(lp, 1 - lp);
-      const seamFlash = chapIdx > 0 || lp > 0.5 ? Math.max(0, 1 - seamProximity / 0.065) : 0;
-      const seamEase = seamFlash * seamFlash;
-      iBeamMat.opacity = seamEase * 0.92;
-      iBeamMesh.position.set(
-        (lp < 0.5 ? -1 : 1) * (1 - seamEase) * 1.4,
-        0,
-        -2.6
-      );
-      iBeamMesh.scale.set(1 + seamEase * 0.8, 0.35 + seamEase * 0.95, 1);
+      const seamDip = chapIdx > 0 || lp > 0.5 ? Math.max(0, 1 - seamProximity / 0.055) : 0;
+      iBeamMat.opacity = 0;
+      renderer.toneMappingExposure = lerp(renderer.toneMappingExposure, prof.exp * (1 - seamDip * 0.28), 0.14);
 
       // Default cinematic lens breathing per chapter
       targetFov = chapIdx === 3 ? 34 - Math.sin(lp * Math.PI) * 5.2 : chapIdx === 4 ? 30 : 34;
