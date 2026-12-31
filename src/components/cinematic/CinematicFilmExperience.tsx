@@ -28,6 +28,12 @@ import { AboutMindChapter } from "./AboutMindChapter";
 import { CaseStudyModal } from "./CaseStudyModal";
 import { EngineeringArchive } from "./EngineeringArchive";
 import { UnifiedProjectStage } from "./UnifiedProjectStage";
+import {
+  getPlaybackRate,
+  getSegmentAt,
+  getTotalDurationLabel,
+  type PlaybackMode,
+} from "@/lib/playbackTimeline";
 
 const ASHIQ_CHARS = ["A", "S", "H", "I", "Q"];
 const PORTFOLIO_CHARS = ["P", "O", "R", "T", "F", "O", "L", "I", "O"];
@@ -68,10 +74,16 @@ export function CinematicFilmExperience() {
   const [progress, setProgress] = useState(0);
   const [introDone, setIntroDone] = useState(false);
   const [autoPlay, setAutoPlay] = useState(false);
+  // Single Play Film mode uses concise showreel pacing (~2:00); manual scrolling ALWAYS shows full documentary copy.
+  const playbackMode: PlaybackMode = "showreel";
   const [copied, setCopied] = useState(false);
   const [caseStudyOpen, setCaseStudyOpen] = useState(false);
   const [modalProjectId, setModalProjectId] = useState<string | null>(null);
   const wasAutoPlayingRef = useRef(false);
+  const archivePausedRef = useRef(false);
+  // Independent float64 playback accumulator prevents subpixel scroll rounding stalls at 60/120/144 Hz
+  const autoProgressRef = useRef(0);
+  const isAutoScrollingRef = useRef(false);
 
   const openCaseStudy = useCallback(
     (explicitId?: string) => {
@@ -170,45 +182,50 @@ export function CinematicFilmExperience() {
     introTlRef.current = tl;
 
     // Signature Continuous Glyph Sequence: DOT -> ! -> persistent red I -> ASHIQ -> I -> PORTFOLIO -> HERO
-    // Portrait stays 100% hidden (heroReveal = 0) until PORTFOLIO finishes assembling & starts rising.
+    // Real anticipation, squash-stretch strike, lean-into-travel momentum, and settled lock into PORTFOLIO.
     tl.fromTo(
       dotRef.current,
-      { scale: 0, opacity: 0, y: -14 },
-      { scale: 1, opacity: 1, y: 0, duration: 0.34, ease: "back.out(2)" }
+      { scale: 0, opacity: 0, y: -18 },
+      { scale: 1, opacity: 1, y: 0, duration: 0.34, ease: "back.out(2.4)" }
     )
+      .to(dotRef.current, { scaleX: 1.25, scaleY: 0.72, duration: 0.08, ease: "power2.in" })
       .fromTo(
         stemRef.current,
-        { scaleY: 0, opacity: 0, rotate: -9, transformOrigin: "bottom center" },
-        { scaleY: 1, opacity: 1, rotate: -9, duration: 0.34, ease: "expo.out" }
+        { scaleY: 0, scaleX: 0.85, opacity: 0, rotate: -11, transformOrigin: "bottom center" },
+        { scaleY: 1.08, scaleX: 1, opacity: 1, rotate: -11, duration: 0.3, ease: "expo.out" }
       )
-      .to(dotRef.current, { scale: 0, opacity: 0, duration: 0.16, ease: "power2.in" })
+      .to(dotRef.current, { scale: 0, opacity: 0, duration: 0.14, ease: "power2.in" })
       .to(
         stemRef.current,
-        { rotate: 0, x: ashiqIX, scaleY: 1.05, duration: 0.38, ease: "expo.inOut" },
+        { rotate: 0, x: ashiqIX, scaleY: 1, duration: 0.4, ease: "expo.inOut" },
         "<"
       )
-      .set(traveler, { x: ashiqIX, opacity: 1 })
+      .set(traveler, { x: ashiqIX, opacity: 1, scaleY: 1.08 })
       .set(stemRef.current, { opacity: 0 })
+      .to(traveler, { scaleY: 1, duration: 0.18, ease: "back.out(2)" })
       .fromTo(
         ashiqOthers,
-        { yPercent: 105, opacity: 0 },
-        { yPercent: 0, opacity: 1, duration: 0.42, stagger: 0.04, ease: "expo.out" },
-        "-=0.04"
+        { yPercent: 108, opacity: 0 },
+        { yPercent: 0, opacity: 1, duration: 0.44, stagger: { each: 0.038, from: "center" }, ease: "expo.out" },
+        "-=0.14"
       )
-      .to({}, { duration: 0.24 })
+      .to({}, { duration: 0.26 })
       .to(ashiqOthers, {
-        yPercent: -105,
+        yPercent: -108,
         opacity: 0,
-        duration: 0.34,
-        stagger: 0.025,
+        duration: 0.32,
+        stagger: { each: 0.022, from: "edges" },
         ease: "expo.in",
       })
-      .to(traveler, { x: portIX, duration: 0.5, ease: "expo.inOut" }, "-=0.08")
+      // Persistent red I leans forward into motion, overshoots slightly, then snaps cleanly into PORTFOLIO
+      .to(traveler, { rotate: -6, scaleY: 0.94, duration: 0.12, ease: "power2.in" }, "-=0.06")
+      .to(traveler, { x: portIX, rotate: 4, scaleY: 1.04, duration: 0.46, ease: "expo.inOut" })
+      .to(traveler, { rotate: 0, scaleY: 1, duration: 0.16, ease: "back.out(2.2)" })
       .fromTo(
         portOthers,
-        { yPercent: 105, opacity: 0 },
-        { yPercent: 0, opacity: 1, duration: 0.44, stagger: 0.024, ease: "expo.out" },
-        "-=0.18"
+        { yPercent: 108, opacity: 0 },
+        { yPercent: 0, opacity: 1, duration: 0.44, stagger: { each: 0.022, from: "edges" }, ease: "expo.out" },
+        "-=0.34"
       )
       .set(portI, { opacity: 1 })
       .set(traveler, { opacity: 0 })
@@ -261,11 +278,7 @@ export function CinematicFilmExperience() {
     lenisRef.current = lenis;
     lenis.scrollTo(0, { immediate: true, force: true });
 
-    const onScroll = () => {
-      const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
-      const p = clamp01(window.scrollY / maxScroll);
-      setProgress(p);
-
+    const applyWorldState = (p: number) => {
       if (p <= 0.278) {
         // Gentle Hero portrait exit (0 -> 0.032) so dense white particles never obscure face before About Me fades in.
         // Engineering Mind Neural Manifold -> Hospital Morph resumes cleanly AFTER Vision fades out (0.208 -> 0.278).
@@ -289,6 +302,16 @@ export function CinematicFilmExperience() {
         worldStateRef.current.hospitalMix = 0;
         worldStateRef.current.particleFade = 1;
       }
+    };
+
+    const onScroll = () => {
+      // Ignore native scroll events fired by our float64 autoplay loop so Lenis/rounding never overwrites accumulator
+      if (isAutoScrollingRef.current) return;
+      const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+      const p = clamp01(window.scrollY / maxScroll);
+      autoProgressRef.current = p;
+      setProgress(p);
+      applyWorldState(p);
     };
 
     lenis.on("scroll", onScroll);
@@ -338,29 +361,109 @@ export function CinematicFilmExperience() {
     return () => window.clearTimeout(timer);
   }, []);
 
-  // Autonomous Director Film Playback (~136s across full film so About Me & every 4-beat project story read comfortably)
+  // Adaptive Chapter-Specific Director Playback (Showreel ~1:50 vs Full Experience ~5:04)
+  // Uses an independent float64 progress accumulator so subpixel increments never round down to 0 at 60/120/144 Hz.
   useEffect(() => {
-    if (!autoPlay) return;
+    if (!autoPlay) {
+      isAutoScrollingRef.current = false;
+      lenisRef.current?.start();
+      return;
+    }
+
+    const lenis = lenisRef.current;
+    lenis?.stop();
+    isAutoScrollingRef.current = true;
+
+    const maxInit = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+    autoProgressRef.current = clamp01(window.scrollY / maxInit);
+    let lastRoundedY = Math.round(window.scrollY);
     let rafId = 0;
     let last = performance.now();
 
+    const cancelOnManualInput = () => {
+      isAutoScrollingRef.current = false;
+      setAutoPlay(false);
+    };
+    window.addEventListener("wheel", cancelOnManualInput, { passive: true });
+    window.addEventListener("touchstart", cancelOnManualInput, { passive: true });
+
     const step = (now: number) => {
-      const dt = Math.min(0.05, (now - last) / 1000);
+      if (!isAutoScrollingRef.current) return;
+      const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
       last = now;
+
       const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
-      const nextY = window.scrollY + (maxScroll / 136) * dt;
-      if (nextY >= maxScroll) {
-        window.scrollTo(0, maxScroll);
+      const currentP = autoProgressRef.current;
+      const seg = getSegmentAt(currentP);
+
+      if (seg.autoPauseOnEnter && !archivePausedRef.current) {
+        archivePausedRef.current = true;
+        isAutoScrollingRef.current = false;
         setAutoPlay(false);
         return;
       }
-      window.scrollTo(0, nextY);
+
+      // Compute visible word count of the active beat so Full mode dynamically adapts reading holds at ~160 WPM
+      let activeBeatWords: number | undefined;
+      if (seg.id === "work") {
+        const sp = clamp01((currentP - PROJECT_STAGE_START) / (PROJECT_STAGE_END - PROJECT_STAGE_START));
+        const pIdx = Math.min(PORTFOLIO.projects.length - 1, Math.max(0, Math.floor(sp * PORTFOLIO.projects.length)));
+        const localBeat = (sp * PORTFOLIO.projects.length) % 1;
+        const bIdx = Math.min(3, Math.floor(localBeat * 4));
+        const study = CASE_STUDIES[PORTFOLIO.projects[pIdx].id];
+        const beat = study?.beats[bIdx];
+        if (beat) {
+          const text = `${beat.headline} ${beat.body} ${(beat.bullets ?? []).join(" ")}`;
+          activeBeatWords = text.trim().split(/\s+/).filter(Boolean).length;
+        }
+      }
+
+      const dp = getPlaybackRate(currentP, playbackMode, activeBeatWords) * dt;
+      const nextP = clamp01(currentP + dp);
+      autoProgressRef.current = nextP;
+      setProgress(nextP);
+
+      // Keep persistent WebGL world in sync with float64 progress
+      if (nextP <= 0.278) {
+        worldStateRef.current.progress =
+          nextP <= 0.04
+            ? (nextP / 0.04) * 0.032
+            : 0.08 + clamp01((nextP - 0.208) / (0.278 - 0.208)) * 0.22;
+        worldStateRef.current.hospitalMix = smoothstep(0.224, 0.265, nextP);
+        worldStateRef.current.particleFade = smoothstep(0.262, 0.278, nextP);
+      } else if (nextP >= 0.94) {
+        worldStateRef.current.progress = 0.78 + smoothstep(0.94, 0.99, nextP) * 0.22;
+        worldStateRef.current.hospitalMix = 0;
+        worldStateRef.current.particleFade = 0.35;
+      } else {
+        worldStateRef.current.progress = 0.56;
+        worldStateRef.current.hospitalMix = 0;
+        worldStateRef.current.particleFade = 1;
+      }
+
+      const roundedY = Math.round(nextP * maxScroll);
+      if (roundedY !== lastRoundedY) {
+        lastRoundedY = roundedY;
+        window.scrollTo({ top: roundedY, behavior: "instant" });
+      }
+
+      if (nextP >= 1) {
+        isAutoScrollingRef.current = false;
+        setAutoPlay(false);
+        return;
+      }
       rafId = requestAnimationFrame(step);
     };
 
     rafId = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(rafId);
-  }, [autoPlay]);
+    return () => {
+      cancelAnimationFrame(rafId);
+      window.removeEventListener("wheel", cancelOnManualInput);
+      window.removeEventListener("touchstart", cancelOnManualInput);
+      isAutoScrollingRef.current = false;
+      lenis?.start();
+    };
+  }, [autoPlay, playbackMode]);
 
   const jumpToChapter = useCallback((targetRatio: number) => {
     setAutoPlay(false);
@@ -515,11 +618,17 @@ export function CinematicFilmExperience() {
 
             <button
               type="button"
-              onClick={() => setAutoPlay((p) => !p)}
-              className="inline-flex items-center gap-1 rounded-full bg-[#ff3b1d] px-3 py-1 font-mono text-[10px] font-medium tracking-[0.1em] text-white uppercase hover:bg-[#ff563a]"
+              onClick={() => {
+                archivePausedRef.current = false;
+                setAutoPlay((p) => !p);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#ff3b1d] px-3.5 py-1 font-mono text-[10px] font-semibold tracking-[0.1em] text-white uppercase hover:bg-[#ff563a]"
+              title={`Play concise ~${getTotalDurationLabel("showreel")} cinematic film (manual scroll shows full explanations)`}
             >
               {autoPlay ? <Pause size={10} /> : <Play size={10} />}
-              <span className="hidden sm:inline">{autoPlay ? "Pause" : "Play Film"}</span>
+              <span className="hidden sm:inline">
+                {autoPlay ? "Pause" : "Play Film"}
+              </span>
             </button>
 
             <Link
@@ -553,7 +662,7 @@ export function CinematicFilmExperience() {
             />
             <span
               ref={travelerRef}
-              className="absolute font-display text-[clamp(3.2rem,14.5vw,13rem)] leading-none font-extrabold tracking-[-0.05em] text-[#ff3b1d] uppercase opacity-0"
+              className="absolute font-display text-[clamp(3.2rem,14.5vw,13rem)] leading-none font-extrabold tracking-[-0.05em] text-[#ff3b1d] uppercase opacity-0 [text-shadow:0_0_32px_rgba(255,59,29,0.78)]"
             >
               I
             </span>
@@ -673,34 +782,52 @@ export function CinematicFilmExperience() {
             />
           </div>
 
-          {/* SCENE 2: Engineering Mind Intro */}
+          {/* SCENE 2: Engineering Mind — Borderless Cinematic Bridge (Vision -> Neural Manifold -> QueueFree) */}
           {mindIntroOpacity > 0.01 && (
             <div
-              className="site-container pointer-events-none relative z-[12] flex items-center"
+              className="pointer-events-none fixed inset-0 z-[12] flex items-center"
               style={{
                 opacity: mindIntroOpacity,
-                transform: `translate3d(${mindIntroX}px, 0, 0)`,
+                background:
+                  "linear-gradient(90deg, rgba(4,4,6,0.92) 0%, rgba(4,4,6,0.58) 42%, rgba(4,4,6,0.0) 76%)",
               }}
             >
-              <div className="pointer-events-auto max-w-md rounded-[8px] border border-white/[0.14] bg-black/96 p-6 sm:p-8">
-                <p className="font-mono text-[10px] tracking-[0.18em] text-[#ff3b1d] uppercase">
-                  SCENE 02 // ENGINEERING MIND → NEURAL MANIFOLD
-                </p>
-                <h2 className="text-metallic mt-2 font-display text-4xl font-extrabold sm:text-5xl">
-                  {PORTFOLIO.intro.heading}
-                </h2>
-                <p className="mt-4 text-sm leading-relaxed text-zinc-200 sm:text-base">
-                  {PORTFOLIO.intro.statement}
-                </p>
-                <div className="mt-5 flex flex-wrap gap-2">
-                  {PORTFOLIO.stack.rowOne.slice(0, 6).map((s) => (
-                    <span
-                      key={s}
-                      className="rounded border border-white/15 bg-zinc-950 px-2.5 py-1 font-mono text-[10px] text-zinc-300 uppercase"
-                    >
-                      {s}
-                    </span>
-                  ))}
+              <div
+                className="site-container w-full"
+                style={{
+                  transform: `translate3d(${mindIntroX}px, 0, 0)`,
+                }}
+              >
+                <div className="relative max-w-xl pl-5 sm:pl-7">
+                  {/* Signature Vermilion I Vertical Axis */}
+                  <span
+                    aria-hidden="true"
+                    className="absolute top-1 bottom-1 left-0 w-[3px] bg-[#ff3b1d]"
+                    style={{
+                      boxShadow: "0 0 22px rgba(255,59,29,0.85)",
+                      transform: `scaleY(${mindIntroOpacity})`,
+                    }}
+                  />
+                  <p className="font-mono text-[10px] font-semibold tracking-[0.22em] text-[#ff3b1d] uppercase">
+                    03 / FROM MIND TO SYSTEMS
+                  </p>
+                  <h2 className="text-metallic mt-2 font-display text-4xl leading-[0.94] font-extrabold tracking-tight uppercase sm:text-6xl">
+                    {PORTFOLIO.intro.heading}
+                  </h2>
+                  <p className="mt-4 max-w-md text-sm leading-relaxed text-zinc-200 sm:text-base">
+                    {PORTFOLIO.intro.statement}
+                  </p>
+                  {/* Motivated horizon beam wiping forward into QueueFree */}
+                  <div
+                    className="mt-6 h-[1px] w-full max-w-xs bg-gradient-to-r from-[#ff3b1d] via-white/60 to-transparent"
+                    style={{
+                      transformOrigin: "left center",
+                      transform: `scaleX(${mindIntroOpacity})`,
+                    }}
+                  />
+                  <p className="mt-3 font-mono text-[9px] tracking-[0.18em] text-zinc-400 uppercase">
+                    NEXT → QUEUEFREE TECHNOLOGIES · LIVE OPD ROUTING
+                  </p>
                 </div>
               </div>
             </div>
@@ -730,49 +857,58 @@ export function CinematicFilmExperience() {
                 const localBeat = (projectStageProgress * PORTFOLIO.projects.length) % 1;
                 const beatIdx = Math.min(3, Math.floor(localBeat * 4));
                 const beat = study.beats[beatIdx];
-                const infoOpacity =
-                  smoothstep(0.03, 0.10, localBeat) * (1 - smoothstep(0.91, 0.99, localBeat));
+                // Beat copy eases cleanly between beats while project name stays pinned visible at opacity 1 throughout
+                const withinBeat = (localBeat * 4) % 1;
+                const beatCopyOpacity =
+                  smoothstep(0.03, 0.11, withinBeat) * (1 - smoothstep(0.90, 0.98, withinBeat));
 
                 return (
-                  <div
-                    className="site-container pointer-events-none absolute inset-x-0 bottom-7 z-[18] flex flex-col gap-4 sm:bottom-10"
-                    style={{ opacity: infoOpacity }}
-                  >
-                    {/* Top Row: Eyebrow + Title + Beat Headline */}
-                    <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
+                  <div className="site-container pointer-events-none absolute inset-x-0 bottom-7 z-[18] flex flex-col gap-3.5 sm:bottom-10">
+                    {/* Persistent Project Identity Row (always visible across all 4 narrative beats) */}
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <span
+                        className="font-display text-lg font-extrabold tracking-tight uppercase sm:text-2xl"
+                        style={{ color: study.accentHex }}
+                      >
+                        {activeProject.titlePrimary}
+                      </span>
+                      <span className="h-1 w-1 rounded-full bg-white/40" aria-hidden="true" />
+                      <span className="font-mono text-[10px] font-semibold tracking-[0.16em] text-zinc-200 uppercase">
+                        {beat.label}
+                      </span>
+                      <span className="rounded-full border border-white/20 bg-black/80 px-2.5 py-0.5 font-mono text-[9px] tracking-[0.12em] text-zinc-200 uppercase">
+                        {study.statusTag}
+                      </span>
+                    </div>
+
+                    {/* Top Row: Beat Headline + Body + Actions */}
+                    <div
+                      className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end"
+                      style={{ opacity: beatCopyOpacity }}
+                    >
                       <div className="pointer-events-auto max-w-3xl">
-                        <div className="flex flex-wrap items-center gap-2.5">
-                          <span
-                            className="font-display text-lg font-extrabold tracking-tight uppercase sm:text-2xl"
-                            style={{ color: study.accentHex }}
-                          >
-                            {activeProject.titlePrimary}
-                          </span>
-                          <span className="h-1 w-1 rounded-full bg-white/40" aria-hidden="true" />
-                          <span className="font-mono text-[10px] font-semibold tracking-[0.16em] text-zinc-200 uppercase">
-                            {beat.label}
-                          </span>
-                          <span className="rounded-full border border-white/20 bg-black/80 px-2.5 py-0.5 font-mono text-[9px] tracking-[0.12em] text-zinc-200 uppercase">
-                            {study.statusTag}
-                          </span>
-                        </div>
-                        <h2 className="mt-1.5 font-display text-3xl leading-[0.98] font-extrabold tracking-tight text-white sm:text-5xl">
+                        <h2 className="mt-0.5 font-display text-3xl leading-[0.98] font-extrabold tracking-tight text-white sm:text-5xl">
                           {beat.headline}
                         </h2>
-                        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-zinc-200 sm:text-base">
-                          {beat.body}
-                        </p>
-                        {beat.bullets && (
-                          <div className="mt-2.5 flex flex-wrap gap-2">
-                            {beat.bullets.map((b) => (
-                              <span
-                                key={b}
-                                className="rounded border border-white/20 bg-black/75 px-2.5 py-1 font-mono text-[10px] text-zinc-100"
-                              >
-                                {b}
-                              </span>
-                            ))}
-                          </div>
+                        {/* Concise editorial headline during Play Film; full documentary explanations & bullets on manual scroll / pause */}
+                        {!autoPlay && (
+                          <>
+                            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-zinc-200 sm:text-base">
+                              {beat.body}
+                            </p>
+                            {beat.bullets && (
+                              <div className="mt-2.5 flex flex-wrap gap-2">
+                                {beat.bullets.map((b) => (
+                                  <span
+                                    key={b}
+                                    className="rounded border border-white/20 bg-black/75 px-2.5 py-1 font-mono text-[10px] text-zinc-100"
+                                  >
+                                    {b}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+                          </>
                         )}
                       </div>
 
@@ -891,6 +1027,12 @@ export function CinematicFilmExperience() {
           {playOpacity > 0.01 && (
             <div
               className="absolute inset-0 z-[19] flex items-center justify-center bg-[#050507]/98 pt-14"
+              onPointerDown={() => {
+                if (autoPlay) setAutoPlay(false);
+              }}
+              onFocusCapture={() => {
+                if (autoPlay) setAutoPlay(false);
+              }}
               style={{
                 opacity: playOpacity,
                 pointerEvents: playOpacity > 0.45 ? "auto" : "none",
@@ -900,78 +1042,150 @@ export function CinematicFilmExperience() {
             </div>
           )}
 
-          {/* SCENE 12: ACT VI — LET'S BUILD WHAT'S NEXT. Finale */}
-          {finaleOpacity > 0.01 && (
-            <div
-              className="site-container absolute inset-0 z-[20] flex items-center pt-14"
-              style={{
-                opacity: finaleOpacity,
-                pointerEvents: finaleOpacity > 0.45 ? "auto" : "none",
-              }}
-            >
-              <div className="w-full">
-                <p className="font-mono text-[10px] tracking-[0.18em] text-[#ff3b1d] uppercase">
-                  ACT VI // {PORTFOLIO.contact.eyebrow}
-                </p>
-                <h2 className="text-metallic mt-3 font-display text-[clamp(2.6rem,8vw,6.8rem)] leading-[0.9] font-extrabold tracking-tight uppercase">
-                  {PORTFOLIO.contact.headingLines.map((line) => (
-                    <span key={line} className="block">
-                      {line}
-                    </span>
-                  ))}
-                </h2>
-                <p className="mt-5 max-w-xl text-sm leading-relaxed text-zinc-300 sm:text-base">
-                  {PORTFOLIO.contact.description}
-                </p>
+          {/* SCENE 12: ACT VI — Minimal 4-Beat Identity Loop: Standalone Vermilion I -> ASH[I]Q RAHMAN S. -> Philosophy & Contact */}
+          {finaleOpacity > 0.01 && (() => {
+            const fp = clamp01((progress - 0.956) / (1.0 - 0.956));
+            // Beat 1 (0..0.32): Standalone I settles cleanly from monumental scale to exact typography scale
+            const iScale = 1 + (1 - smoothstep(0.0, 0.36, fp)) * 1.15;
+            // Beat 2 (0.28..0.56): Flanking ASH / Q mask open smoothly around the EXACT same vermilion I
+            const nameReveal = smoothstep(0.28, 0.58, fp);
+            // Beat 3 (0.50..0.76): RAHMAN S. joins & philosophy reveals cleanly
+            const surnameReveal = smoothstep(0.46, 0.72, fp);
+            // Beat 4 (0.64..0.90): Headline + Contact CTAs lock in and hold indefinitely
+            const ctaReveal = smoothstep(0.60, 0.86, fp);
 
-                <div className="mt-8 flex flex-wrap items-center gap-3">
-                  <a
-                    href={PORTFOLIO.identity.linkedin}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-2 rounded-full bg-[#ff3b1d] px-6 py-3 font-mono text-xs font-semibold tracking-[0.12em] text-white uppercase hover:bg-[#ff563a]"
+            return (
+              <div
+                className="site-container absolute inset-0 z-[20] flex flex-col justify-center pt-14"
+                style={{
+                  opacity: finaleOpacity,
+                  pointerEvents: finaleOpacity > 0.45 ? "auto" : "none",
+                }}
+              >
+                <div className="w-full">
+                  <p
+                    className="font-mono text-[10px] tracking-[0.24em] text-zinc-400 uppercase"
+                    style={{ opacity: ctaReveal }}
                   >
-                    LinkedIn
-                    <ArrowUpRight size={14} />
-                  </a>
-                  <a
-                    href={PORTFOLIO.identity.github}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-2 rounded-full border border-white/20 px-6 py-3 font-mono text-xs font-semibold tracking-[0.12em] text-white uppercase hover:border-white"
+                    I QUESTION. I ENGINEER. I BUILD.
+                  </p>
+
+                  {/* Single Continuous Vermilion I becoming the exact I inside ASHIQ RAHMAN S. (ZERO duplication) */}
+                  <h2 className="mt-3 flex flex-wrap items-baseline font-display text-[clamp(2.5rem,7.2vw,6.4rem)] leading-[0.92] font-extrabold tracking-[-0.04em] uppercase">
+                    <span className="inline-flex overflow-hidden">
+                      <span
+                        className="text-metallic inline-block"
+                        style={{
+                          opacity: nameReveal,
+                          transform: `translate3d(${(1 - nameReveal) * 28}%, 0, 0)`,
+                          clipPath: `inset(0 0 0 ${(1 - nameReveal) * 100}%)`,
+                        }}
+                      >
+                        ASH
+                      </span>
+                      <span
+                        className="inline-block text-[#ff3b1d]"
+                        style={{
+                          transform: `scale(${iScale})`,
+                          transformOrigin: "center bottom",
+                        }}
+                      >
+                        I
+                      </span>
+                      <span
+                        className="text-metallic inline-block"
+                        style={{
+                          opacity: nameReveal,
+                          transform: `translate3d(${(1 - nameReveal) * -28}%, 0, 0)`,
+                          clipPath: `inset(0 ${(1 - nameReveal) * 100}% 0 0)`,
+                        }}
+                      >
+                        Q
+                      </span>
+                    </span>
+                    <span
+                      className="text-metallic ml-3 inline-block sm:ml-5"
+                      style={{
+                        opacity: surnameReveal,
+                        transform: `translate3d(0, ${(1 - surnameReveal) * 22}px, 0)`,
+                      }}
+                    >
+                      RAHMAN S.
+                    </span>
+                  </h2>
+
+                  <p
+                    className="mt-4 font-display text-xl font-bold tracking-tight text-white uppercase sm:text-3xl"
+                    style={{
+                      opacity: ctaReveal,
+                      transform: `translate3d(0, ${(1 - ctaReveal) * 16}px, 0)`,
+                    }}
                   >
-                    GitHub
-                    <ArrowUpRight size={14} />
-                  </a>
-                  <a
-                    href={PORTFOLIO.identity.companyUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-2 rounded-full border border-white/20 px-6 py-3 font-mono text-xs font-semibold tracking-[0.12em] text-white uppercase hover:border-white"
+                    LET&apos;S BUILD WHAT&apos;S NEXT.
+                  </p>
+
+                  <p
+                    className="mt-3 max-w-xl text-sm leading-relaxed text-zinc-300 sm:text-base"
+                    style={{ opacity: ctaReveal }}
                   >
-                    QueueFree
-                    <ArrowUpRight size={14} />
-                  </a>
-                  <button
-                    type="button"
-                    onClick={handleCopyEmail}
-                    className="inline-flex items-center gap-2 rounded-full border border-white/20 px-5 py-3 font-mono text-xs tracking-[0.12em] text-zinc-200 uppercase hover:border-[#ff3b1d] hover:text-[#ff3b1d]"
+                    {PORTFOLIO.contact.description}
+                  </p>
+
+                  <div
+                    className="mt-8 flex flex-wrap items-center gap-3"
+                    style={{
+                      opacity: ctaReveal,
+                      transform: `translate3d(0, ${(1 - ctaReveal) * 14}px, 0)`,
+                    }}
                   >
-                    {copied ? <Check size={14} className="text-emerald-400" /> : <Copy size={14} />}
-                    {copied ? PORTFOLIO.contact.copiedLabel : PORTFOLIO.contact.secondaryCta}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => jumpToChapter(0)}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-white/15 px-4 py-3 font-mono text-xs tracking-[0.12em] text-zinc-400 uppercase hover:border-white hover:text-white"
-                  >
-                    Back to top
-                    <ArrowUp size={13} />
-                  </button>
+                    <a
+                      href={PORTFOLIO.identity.linkedin}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-2 rounded-full bg-[#ff3b1d] px-6 py-3 font-mono text-xs font-semibold tracking-[0.12em] text-white uppercase hover:bg-[#ff563a]"
+                    >
+                      LinkedIn
+                      <ArrowUpRight size={14} />
+                    </a>
+                    <a
+                      href={PORTFOLIO.identity.github}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-2 rounded-full border border-white/20 px-6 py-3 font-mono text-xs font-semibold tracking-[0.12em] text-white uppercase hover:border-white"
+                    >
+                      GitHub
+                      <ArrowUpRight size={14} />
+                    </a>
+                    <a
+                      href={PORTFOLIO.identity.companyUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-2 rounded-full border border-white/20 px-6 py-3 font-mono text-xs font-semibold tracking-[0.12em] text-white uppercase hover:border-white"
+                    >
+                      QueueFree
+                      <ArrowUpRight size={14} />
+                    </a>
+                    <button
+                      type="button"
+                      onClick={handleCopyEmail}
+                      className="inline-flex items-center gap-2 rounded-full border border-white/20 px-5 py-3 font-mono text-xs tracking-[0.12em] text-zinc-200 uppercase hover:border-[#ff3b1d] hover:text-[#ff3b1d]"
+                    >
+                      {copied ? <Check size={14} className="text-emerald-400" /> : <Copy size={14} />}
+                      {copied ? PORTFOLIO.contact.copiedLabel : PORTFOLIO.contact.secondaryCta}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => jumpToChapter(0)}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-white/15 px-4 py-3 font-mono text-xs tracking-[0.12em] text-zinc-400 uppercase hover:border-white hover:text-white"
+                    >
+                      Back to top
+                      <ArrowUp size={13} />
+                    </button>
+                  </div>
                 </div>
               </div>
-            </div>
-          )}
+            );
+          })()}
 
           {/* Bottom-Right Scroll Cue (Hidden during opening intro) */}
           <div
