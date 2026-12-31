@@ -603,9 +603,113 @@ export function UnifiedProjectStage({ stageProgress, active }: UnifiedStageProps
     let blFoodBiz: GlbHandle | null = null;
     let blOrganBridge: GlbHandle | null = null;
 
+    let blReadLipsLowerLip: THREE.Object3D | null = null;
+    let blReadLipsLowerBaseY = 0;
+    const blReadLipsLowerMarkers: { obj: THREE.Object3D; baseY: number }[] = [];
+    let blReadLipsContour: THREE.LineLoop | null = null;
+    const blReadLipsBasePts: { x: number; y: number; z: number; isLow: boolean }[] = [];
+
     loadGlbAsset("/models/parityx_docs.glb", undefined, (h) => { blParityX = h; });
     loadGlbAsset("/models/loantrack_scanner.glb", undefined, (h) => { blLoanTrack = h; });
-    loadGlbAsset("/models/readlips_head.glb", undefined, (h) => { blReadLips = h; });
+    loadGlbAsset("/models/readlips_head.glb", undefined, (h) => {
+      blReadLips = h;
+      // Hide legacy blocky rectangular lips, static lip dots & chunky ROI bars to match v2 bridge seamlessly
+      Object.entries(h.refs).forEach(([name, obj]) => {
+        if (
+          name === "LIP_Upper" ||
+          name === "LIP_Lower" ||
+          name.startsWith("LM_Lip_") ||
+          name.startsWith("ROI_Bar_")
+        ) {
+          obj.visible = false;
+        }
+      });
+
+      // Exact glTF Y-up coordinates converted from Blender Z-up (x, y, z) -> (x, z, -y)
+      const lipMat = new THREE.MeshStandardMaterial({
+        color: 0x17191d,
+        metalness: 0.35,
+        roughness: 0.28,
+        envMapIntensity: 1.5,
+      });
+
+      const buildThreeLip = (isUpper: boolean) => {
+        const segsU = 32;
+        const pts: THREE.Vector3[] = [];
+        for (let iu = 0; iu <= segsU; iu++) {
+          const u = (iu / segsU) * 2 - 1;
+          const x = u * 0.225;
+          const taper = Math.sqrt(Math.max(0, 1 - u * u));
+          let y: number;
+          let z: number;
+          if (isUpper) {
+            const bow = -0.011 * Math.exp(-Math.pow(u / 0.18, 2)) + 0.016 * Math.exp(-Math.pow((Math.abs(u) - 0.24) / 0.22, 2));
+            y = -0.322 + (bow - 0.022 * u * u) * (0.45 + 0.55 * taper);
+            z = 0.905 + 0.028 * Math.pow(taper, 1.2);
+          } else {
+            y = -0.362 - 0.014 * Math.pow(taper, 1.1) + 0.018 * u * u;
+            z = 0.905 + 0.032 * Math.pow(taper, 1.2);
+          }
+          pts.push(new THREE.Vector3(x, y, z));
+        }
+        const curve = new THREE.CatmullRomCurve3(pts);
+        const geo = new THREE.TubeGeometry(curve, 32, isUpper ? 0.024 : 0.028, 12, false);
+        geo.scale(1, 0.92, 1.05);
+        return new THREE.Mesh(geo, lipMat);
+      };
+
+      const upperMesh = buildThreeLip(true);
+      const lowerMesh = buildThreeLip(false);
+      h.root.add(upperMesh);
+      h.root.add(lowerMesh);
+      blReadLipsLowerLip = lowerMesh;
+      blReadLipsLowerBaseY = lowerMesh.position.y;
+
+      // 16 precision optical landmarks + hairline contour loop matching v2 bridge
+      const mVerm = new THREE.MeshBasicMaterial({ color: 0xeb240a });
+      const mCyan = new THREE.MeshBasicMaterial({ color: 0x38b8e6 });
+      const lmGeo = new THREE.SphereGeometry(0.013, 12, 10);
+      const lineVerts: number[] = [];
+
+      for (let i = 0; i < 16; i++) {
+        const ang = (2 * Math.PI * i) / 16;
+        const u = Math.cos(ang);
+        const isUp = Math.sin(ang) >= 0;
+        const taper = Math.sqrt(Math.max(0, 1 - u * u));
+        const x = u * 0.232;
+        const y = isUp
+          ? -0.322 + (-0.008 * Math.exp(-Math.pow(u / 0.2, 2)) + 0.015 * Math.exp(-Math.pow((Math.abs(u) - 0.26) / 0.24, 2)) + 0.044 * taper - 0.014 * u * u)
+          : -0.360 - (0.052 * taper - 0.014 * u * u);
+        const z = 0.946 + 0.022 * taper;
+        const dot = new THREE.Mesh(lmGeo, i % 4 === 0 ? mVerm : mCyan);
+        dot.position.set(x, y, z);
+        h.root.add(dot);
+        blReadLipsBasePts.push({ x, y, z, isLow: !isUp });
+        if (!isUp) blReadLipsLowerMarkers.push({ obj: dot, baseY: y });
+        lineVerts.push(x, y, z);
+      }
+
+      const loopGeo = new THREE.BufferGeometry();
+      loopGeo.setAttribute("position", new THREE.Float32BufferAttribute(lineVerts, 3));
+      const loopMat = new THREE.LineBasicMaterial({ color: 0xe02e0f, transparent: true, opacity: 0.82 });
+      blReadLipsContour = new THREE.LineLoop(loopGeo, loopMat);
+      h.root.add(blReadLipsContour);
+
+      // 4 hairline machine-vision ROI corner brackets (matching v2 Blender reticle)
+      const brMat = new THREE.LineBasicMaterial({ color: 0xe6240a, transparent: true, opacity: 0.9 });
+      const x0 = -0.34, x1 = 0.34, y0 = -0.49, y1 = -0.19, bz = 0.975, arm = 0.068;
+      const bracketPaths = [
+        [x0, y1 - arm, bz, x0, y1, bz, x0 + arm, y1, bz],
+        [x1 - arm, y1, bz, x1, y1, bz, x1, y1 - arm, bz],
+        [x1, y0 + arm, bz, x1, y0, bz, x1 - arm, y0, bz],
+        [x0 + arm, y0, bz, x0, y0, bz, x0, y0 + arm, bz],
+      ];
+      bracketPaths.forEach((arr) => {
+        const bg = new THREE.BufferGeometry();
+        bg.setAttribute("position", new THREE.Float32BufferAttribute(arr, 3));
+        h.root.add(new THREE.Line(bg, brMat));
+      });
+    });
     loadGlbAsset("/models/foodbiz_kitchen.glb", undefined, (h) => { blFoodBiz = h; });
     loadGlbAsset("/models/organbridge_city.glb", undefined, (h) => { blOrganBridge = h; });
 
@@ -1140,9 +1244,24 @@ export function UnifiedProjectStage({ stageProgress, active }: UnifiedStageProps
         blReadLips.root.visible = true;
         accentLight.position.set(lerp(-1.9, 2.1, smoothstepFloat(0.1, 0.85, lp)), -0.1, 1.35);
         const jaw = blReadLips.refs.HEAD_Jaw;
+        const speakWave = Math.abs(Math.sin(lp * Math.PI * 6 + t * 1.8));
         if (jaw && blReadLips.basePos.HEAD_Jaw) {
-          const speakWave = Math.abs(Math.sin(lp * Math.PI * 6 + t * 1.8));
-          jaw.position.y = blReadLips.basePos.HEAD_Jaw.y - speakWave * 0.11;
+          jaw.position.y = blReadLips.basePos.HEAD_Jaw.y - speakWave * 0.055;
+        }
+        // Synchronize sculpted lower lip & hairline tracking contour with speech articulation
+        const lipDip = speakWave * 0.036;
+        if (blReadLipsLowerLip) {
+          blReadLipsLowerLip.position.y = blReadLipsLowerBaseY - lipDip;
+        }
+        blReadLipsLowerMarkers.forEach((m) => {
+          m.obj.position.y = m.baseY - lipDip;
+        });
+        if (blReadLipsContour) {
+          const posAttr = blReadLipsContour.geometry.getAttribute("position") as THREE.BufferAttribute;
+          blReadLipsBasePts.forEach((bp, idx) => {
+            posAttr.setXYZ(idx, bp.x, bp.isLow ? bp.y - lipDip : bp.y, bp.z);
+          });
+          posAttr.needsUpdate = true;
         }
         blReadLips.root.rotation.x = Math.sin(lp * Math.PI * 2) * 0.045;
         const zoom = smoothstepFloat(0.26, 0.76, lp);

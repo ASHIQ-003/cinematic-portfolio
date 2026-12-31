@@ -14,7 +14,7 @@ for i, arg in enumerate(sys.argv):
         MODE = sys.argv[i + 1].lower()
 
 if MODE == "prod":
-    WIDTH, HEIGHT, SAMPLES = 1920, 1080, 28
+    WIDTH, HEIGHT, SAMPLES = 1920, 1080, 32
     OUT_DIR = os.path.abspath(os.path.join(SCRIPT_DIR, "..", "renders", "bridge_turbofan_readlips_v2_1080p"))
 else:
     WIDTH, HEIGHT, SAMPLES = 960, 540, 16
