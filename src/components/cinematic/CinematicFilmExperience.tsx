@@ -887,6 +887,25 @@ export function CinematicFilmExperience() {
                 );
               })()}
 
+              {/* v1.1 FoodBiz AI -> OrganBridge v1 Proof (Regulatory Decision Graph -> Medical Corridor) */}
+              {(() => {
+                const idxF = projectStageProgress * PORTFOLIO.projects.length;
+                const bridgePreload = idxF >= 5.35 && idxF <= 6.45;
+                const bridgeVisible = idxF >= 5.88 && idxF <= 6.12;
+                const bridgeProgress = clamp01((idxF - 5.88) / (6.12 - 5.88));
+                return (
+                  <TransitionBridgeOverlay
+                    key="/bridges/foodbiz-organbridge-v1"
+                    basePath="/bridges/foodbiz-organbridge-v1"
+                    frameCount={90}
+                    progress={bridgeProgress}
+                    visible={bridgeVisible}
+                    preload={bridgePreload}
+                    maxCache={8}
+                  />
+                );
+              })()}
+
               {/* Stronger Cinematic Bottom Scrim for High-Contrast Editorial Readability */}
               <div className="pointer-events-none absolute inset-x-0 bottom-0 h-80 bg-gradient-to-t from-black via-black/90 to-transparent" />
 
