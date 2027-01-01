@@ -54,18 +54,25 @@ export class AdaptiveQualityController {
     this.recoverSince = 0;
   }
 
-  /** Record actual CPU/WebGL render duration in ms for a single rendered frame. */
-  sampleWorkDuration(workMs: number, nowMs: number): void {
+  /**
+   * Record actual CPU/WebGL render duration in ms (and optional un-capped frame interval)
+   * so both CPU-bound and GPU-bound stalls are detected without breaking 30 FPS recovery.
+   */
+  sampleWorkDuration(workMs: number, nowMs: number, frameIntervalMs?: number, isPaced = false): void {
     if (typeof document !== "undefined" && document.hidden) {
       this.resetClock();
       return;
     }
-    if (workMs < 0 || workMs > 250) return;
+    const effectiveMs =
+      !isPaced && typeof frameIntervalMs === "number" && frameIntervalMs > workMs && frameIntervalMs < 250
+        ? frameIntervalMs
+        : workMs;
+    if (effectiveMs < 0 || effectiveMs > 250) return;
 
     if (this.samples.length < WINDOW_SIZE) {
-      this.samples.push(workMs);
+      this.samples.push(effectiveMs);
     } else {
-      this.samples[this.cursor] = workMs;
+      this.samples[this.cursor] = effectiveMs;
       this.cursor = (this.cursor + 1) % WINDOW_SIZE;
     }
 

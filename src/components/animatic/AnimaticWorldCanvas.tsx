@@ -180,7 +180,11 @@ export function AnimaticWorldCanvas({
   const onMetricsRef = useRef(onMetrics);
   onMetricsRef.current = onMetrics;
   const gpuRef = useRef<GpuBudget>(gpuBudget);
-  gpuRef.current = gpuBudget;
+  const lastPropTierRef = useRef(gpuBudget.tier);
+  if (lastPropTierRef.current !== gpuBudget.tier) {
+    lastPropTierRef.current = gpuBudget.tier;
+    gpuRef.current = gpuBudget;
+  }
 
   useEffect(() => {
     const el = hostRef.current;
@@ -520,7 +524,9 @@ export function AnimaticWorldCanvas({
       const nh = window.innerHeight;
       camera.aspect = nw / nh;
       camera.updateProjectionMatrix();
-      const ndpr = Math.min(window.devicePixelRatio || 1, window.innerWidth < 768 ? 1.0 : 1.5);
+      const cap = Math.min(window.innerWidth < 768 ? 1.0 : 1.5, gpuRef.current.maxPixelRatio);
+      const ndpr = Math.min(window.devicePixelRatio || 1, cap);
+      lastAppliedDpr = ndpr;
       renderer.setPixelRatio(ndpr);
       renderer.setSize(nw, nh);
       if (ptMat) ptMat.uniforms.uPixelRatio.value = ndpr;
@@ -671,7 +677,7 @@ export function AnimaticWorldCanvas({
 
       renderer.render(scene, camera);
       const workMs = performance.now() - workStartMs;
-      qualityController.sampleWorkDuration(workMs, now);
+      qualityController.sampleWorkDuration(workMs, now, frameMs, minIntervalMs > 0);
       recordRenderedFrame(workMs, now);
 
       if (now - lastReport >= 350) {

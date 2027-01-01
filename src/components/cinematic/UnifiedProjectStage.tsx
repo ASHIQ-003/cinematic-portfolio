@@ -169,7 +169,11 @@ export function UnifiedProjectStage({
   const stateRef = useRef({ stageProgress, active });
   stateRef.current = { stageProgress, active };
   const gpuRef = useRef<GpuBudget>(gpuBudget);
-  gpuRef.current = gpuBudget;
+  const lastPropTierRef = useRef(gpuBudget.tier);
+  if (lastPropTierRef.current !== gpuBudget.tier) {
+    lastPropTierRef.current = gpuBudget.tier;
+    gpuRef.current = gpuBudget;
+  }
 
   // 1. SINGLE PERSISTENT WEBGL RENDERER (Pre-bakes QueueFree OPD + TurbofanGuard PBR once at mount)
   useEffect(() => {
@@ -1085,16 +1089,20 @@ export function UnifiedProjectStage({
 
     // Adaptive render pacing: cap WebGL to steady 30 FPS on constrained/mobile GPUs (uncapped on desktop high)
     let lastRenderMs = 0;
+    let lastObservedMs = 0;
 
     const tick = (nowMs = performance.now()) => {
       if (disposed) return;
       rafId = requestAnimationFrame(tick);
       if (document.hidden || !stateRef.current.active) {
         qualityController.resetClock();
+        lastObservedMs = 0;
         return;
       }
       const minIntervalMs = gpuRef.current.tier === "high" ? 0 : 1000 / 30;
       if (minIntervalMs > 0 && nowMs - lastRenderMs < minIntervalMs - 1) return;
+      const frameIntervalMs = lastObservedMs > 0 ? nowMs - lastObservedMs : 0;
+      lastObservedMs = nowMs;
       lastRenderMs = nowMs;
       const workStartMs = performance.now();
       // Dynamically adjust particle draw count without rebuilding geometry
@@ -1728,7 +1736,7 @@ export function UnifiedProjectStage({
 
       renderer.render(scene, camera);
       const workMs = performance.now() - workStartMs;
-      qualityController.sampleWorkDuration(workMs, nowMs);
+      qualityController.sampleWorkDuration(workMs, nowMs, frameIntervalMs, minIntervalMs > 0);
       recordRenderedFrame(workMs, nowMs);
     };
 
