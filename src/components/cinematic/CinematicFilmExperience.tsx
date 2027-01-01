@@ -868,7 +868,7 @@ export function CinematicFilmExperience() {
                 );
               })()}
 
-              {/* v1.1 LoanTrack -> TurbofanGuard v1 Proof (Optical Scanner Bar -> Turbine Laser Inspection) */}
+              {/* v1.1 LoanTrack -> TurbofanGuard v2 Proof (Chord-Clipped Laser Sweep on Blade Contours) */}
               {(() => {
                 const idxF = projectStageProgress * PORTFOLIO.projects.length;
                 const bridgePreload = idxF >= 2.35 && idxF <= 3.45;
@@ -876,8 +876,8 @@ export function CinematicFilmExperience() {
                 const bridgeProgress = clamp01((idxF - 2.88) / (3.12 - 2.88));
                 return (
                   <TransitionBridgeOverlay
-                    key="/bridges/loantrack-turbofan-v1"
-                    basePath="/bridges/loantrack-turbofan-v1"
+                    key="/bridges/loantrack-turbofan-v2"
+                    basePath="/bridges/loantrack-turbofan-v2"
                     frameCount={90}
                     progress={bridgeProgress}
                     visible={bridgeVisible}
