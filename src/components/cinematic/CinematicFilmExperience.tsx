@@ -868,6 +868,25 @@ export function CinematicFilmExperience() {
                 );
               })()}
 
+              {/* v1.1 LoanTrack -> TurbofanGuard v1 Proof (Optical Scanner Bar -> Turbine Laser Inspection) */}
+              {(() => {
+                const idxF = projectStageProgress * PORTFOLIO.projects.length;
+                const bridgePreload = idxF >= 2.35 && idxF <= 3.45;
+                const bridgeVisible = idxF >= 2.88 && idxF <= 3.12;
+                const bridgeProgress = clamp01((idxF - 2.88) / (3.12 - 2.88));
+                return (
+                  <TransitionBridgeOverlay
+                    key="/bridges/loantrack-turbofan-v1"
+                    basePath="/bridges/loantrack-turbofan-v1"
+                    frameCount={90}
+                    progress={bridgeProgress}
+                    visible={bridgeVisible}
+                    preload={bridgePreload}
+                    maxCache={8}
+                  />
+                );
+              })()}
+
               {/* v1.1 Frozen TurbofanGuard -> ReadLips v2 1080p (Precision Aerospace Landmarks -> Sculpted Lips) */}
               {(() => {
                 const idxF = projectStageProgress * PORTFOLIO.projects.length;
@@ -887,7 +906,7 @@ export function CinematicFilmExperience() {
                 );
               })()}
 
-              {/* v1.1 FoodBiz AI -> OrganBridge v2 Proof (FSSAI Glass Panels -> Nocturnal Urban Corridor) */}
+              {/* v1.1 Frozen FoodBiz AI -> OrganBridge v2 1080p (FSSAI Glass Panels -> Nocturnal Urban Corridor) */}
               {(() => {
                 const idxF = projectStageProgress * PORTFOLIO.projects.length;
                 const bridgePreload = idxF >= 5.35 && idxF <= 6.45;
@@ -895,8 +914,8 @@ export function CinematicFilmExperience() {
                 const bridgeProgress = clamp01((idxF - 5.88) / (6.12 - 5.88));
                 return (
                   <TransitionBridgeOverlay
-                    key="/bridges/foodbiz-organbridge-v2"
-                    basePath="/bridges/foodbiz-organbridge-v2"
+                    key="/bridges/foodbiz-organbridge-v2-1080p"
+                    basePath="/bridges/foodbiz-organbridge-v2-1080p"
                     frameCount={90}
                     progress={bridgeProgress}
                     visible={bridgeVisible}

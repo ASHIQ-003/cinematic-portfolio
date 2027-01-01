@@ -711,14 +711,160 @@ export function UnifiedProjectStage({ stageProgress, active }: UnifiedStageProps
       });
     });
     loadGlbAsset("/models/foodbiz_kitchen.glb", undefined, (h) => { blFoodBiz = h; });
-    loadGlbAsset("/models/organbridge_city.glb", undefined, (h) => { blOrganBridge = h; });
+    let blOrganHeroAmb: THREE.Object3D | null = null;
+    loadGlbAsset("/models/organbridge_city.glb", undefined, (h) => {
+      blOrganBridge = h;
+      // Hide legacy floating routes, tiny ambulance box, and blocks obstructing the arterial corridor
+      Object.entries(h.refs).forEach(([name, obj]) => {
+        if (
+          name.startsWith("ROUTE_") ||
+          name.startsWith("AMB_") ||
+          name === "CITY_Block_09" ||
+          name === "CITY_Block_10"
+        ) {
+          obj.visible = false;
+        }
+      });
+
+      // Procedural arterial road & dashed lane markings canvas texture (matches v2 Blender deck)
+      const roadCv = document.createElement("canvas");
+      roadCv.width = 512;
+      roadCv.height = 384;
+      const rctx = roadCv.getContext("2d");
+      if (rctx) {
+        rctx.fillStyle = "#0e1117";
+        rctx.fillRect(0, 0, 512, 384);
+        for (let gx = 48; gx < 512; gx += 80) {
+          rctx.fillStyle = "#181c23";
+          rctx.fillRect(gx - 9, 0, 18, 384);
+          rctx.fillStyle = "#586678";
+          for (let y = 6; y < 384; y += 18) rctx.fillRect(gx - 1, y, 2, 9);
+        }
+        for (let gy = 48; gy < 384; gy += 80) {
+          rctx.fillStyle = "#181c23";
+          rctx.fillRect(0, gy - 10, 512, 20);
+          rctx.fillStyle = "#586678";
+          for (let x = 6; x < 512; x += 18) rctx.fillRect(x, gy - 1, 9, 2);
+        }
+        const hy = 192;
+        rctx.fillStyle = "#20242c";
+        rctx.fillRect(0, hy - 19, 512, 38);
+        rctx.fillStyle = "#8c98a8";
+        rctx.fillRect(0, hy - 19, 512, 2);
+        rctx.fillRect(0, hy + 17, 512, 2);
+        rctx.fillStyle = "#e2e8f0";
+        for (let x = 8; x < 512; x += 22) rctx.fillRect(x, hy - 1, 11, 2);
+      }
+      const roadTex = new THREE.CanvasTexture(roadCv);
+      const plinth = h.refs.CITY_Plinth as THREE.Mesh | undefined;
+      if (plinth && plinth.isMesh) {
+        plinth.material = new THREE.MeshStandardMaterial({
+          map: roadTex,
+          roughness: 0.62,
+          metalness: 0.15,
+          envMapIntensity: 1.0,
+        });
+      }
+
+      // Subtle warm/cool illuminated building facade window grid (matches v2 Blender skyline)
+      const winCv = document.createElement("canvas");
+      winCv.width = 128;
+      winCv.height = 256;
+      const wctx = winCv.getContext("2d");
+      if (wctx) {
+        wctx.fillStyle = "#10141b";
+        wctx.fillRect(0, 0, 128, 256);
+        for (let row = 9; row < 245; row += 14) {
+          for (let col = 9; col < 119; col += 16) {
+            const hash = Math.sin(row * 12.9898 + col * 78.233) * 43758.5453;
+            const frac = hash - Math.floor(hash);
+            if (frac < 0.36) {
+              wctx.fillStyle = frac < 0.16 ? "#f0c686" : "#76b6e4";
+            } else {
+              wctx.fillStyle = "#181e28";
+            }
+            wctx.fillRect(col, row, 7, 6);
+          }
+        }
+      }
+      const winTex = new THREE.CanvasTexture(winCv);
+      const winMat = new THREE.MeshStandardMaterial({
+        map: winTex,
+        emissiveMap: winTex,
+        emissive: new THREE.Color(0xffffff),
+        emissiveIntensity: 0.65,
+        roughness: 0.45,
+        metalness: 0.15,
+      });
+      Object.entries(h.refs).forEach(([name, obj]) => {
+        if (name.startsWith("CITY_Block_") && (obj as THREE.Mesh).isMesh) {
+          (obj as THREE.Mesh).material = winMat;
+        }
+      });
+
+      // Glowing red rooftop hospital '+' crosses matching v2 Blender landmarks
+      const crossMat = new THREE.MeshBasicMaterial({ color: 0xf52914 });
+      const addCross = (x: number, y: number, z: number) => {
+        const g = new THREE.Group();
+        g.position.set(x, y, z);
+        g.add(new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.03, 0.08), crossMat));
+        g.add(new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.03, 0.28), crossMat));
+        h.root.add(g);
+      };
+      addCross(-2.55, 1.48, 1.14);
+      addCross(2.45, 1.72, -1.05);
+
+      // Ground-level road-locked glowing cyan emergency corridor (matches v2 Blender spline)
+      const roadCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-2.55, 0.04, 1.14),
+        new THREE.Vector3(-1.50, 0.04, 0.10),
+        new THREE.Vector3(0.00, 0.04, 0.10),
+        new THREE.Vector3(1.40, 0.04, 0.10),
+        new THREE.Vector3(2.45, 0.04, -1.05),
+      ]);
+      const tubeGeo = new THREE.TubeGeometry(roadCurve, 40, 0.032, 8, false);
+      const tubeMat = new THREE.MeshBasicMaterial({ color: 0x33ccf5 });
+      h.root.add(new THREE.Mesh(tubeGeo, tubeMat));
+
+      // Matching Hero Sculpted Ambulance driving cleanly along the ground-level road corridor
+      const ambGrp = new THREE.Group();
+      const mWhite = new THREE.MeshStandardMaterial({ color: 0xe6ebf2, roughness: 0.28, metalness: 0.15 });
+      const mGlass = new THREE.MeshStandardMaterial({ color: 0x0d141f, roughness: 0.1, metalness: 0.8 });
+      const mDark = new THREE.MeshStandardMaterial({ color: 0x111419, roughness: 0.6 });
+      const mRed = new THREE.MeshBasicMaterial({ color: 0xf2240f });
+      const mBlue = new THREE.MeshBasicMaterial({ color: 0x2eb8ff });
+      const cabin = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.22, 0.24), mWhite);
+      cabin.position.set(-0.08, 0.16, 0);
+      const cab = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.15, 0.22), mWhite);
+      cab.position.set(0.24, 0.12, 0);
+      const stL = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.04, 0.01), mRed);
+      stL.position.set(-0.08, 0.15, 0.122);
+      const stR = stL.clone();
+      stR.position.z = -0.122;
+      const ws = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.19), mGlass);
+      ws.position.set(0.31, 0.16, 0);
+      const barR = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.03, 0.08), mRed);
+      barR.position.set(0.08, 0.29, 0.045);
+      const barB = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.03, 0.08), mBlue);
+      barB.position.set(0.08, 0.29, -0.045);
+      ambGrp.add(cabin, cab, stL, stR, ws, barR, barB);
+      [-0.18, 0.22].forEach((wx) => {
+        [-0.12, 0.12].forEach((wz) => {
+          const wh = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, 0.035), mDark);
+          wh.position.set(wx, 0.045, wz);
+          ambGrp.add(wh);
+        });
+      });
+      h.root.add(ambGrp);
+      blOrganHeroAmb = ambGrp;
+    });
 
     const organRouteCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(-2.3, 0.28, 1.0),
-      new THREE.Vector3(-1.1, 0.48, 0.65),
-      new THREE.Vector3(0.05, 0.66, -0.05),
-      new THREE.Vector3(1.15, 0.48, -0.62),
-      new THREE.Vector3(2.25, 0.28, -0.95),
+      new THREE.Vector3(-2.55, 0.03, 1.14),
+      new THREE.Vector3(-1.50, 0.03, 0.10),
+      new THREE.Vector3(0.00, 0.03, 0.10),
+      new THREE.Vector3(1.40, 0.03, 0.10),
+      new THREE.Vector3(2.45, 0.03, -1.05),
     ]);
 
     // 1) Load QueueFree OPD Blender GLB (204 KB meshopt)
@@ -934,6 +1080,7 @@ export function UnifiedProjectStage({ stageProgress, active }: UnifiedStageProps
 
       // Calibrated 1:1 Cycles bridge windows (matches Blender 33.1mm / vFov=34° coordinates)
       const inParityBridge = Boolean(blParityX && blLoanTrack && idxF >= 1.88 && idxF <= 2.12);
+      const inLoanToTurbo = Boolean(blLoanTrack && blTurboRoot && idxF >= 2.88 && idxF <= 3.12);
       const inTurboToLips = Boolean(blTurboRoot && blReadLips && idxF >= 3.88 && idxF <= 4.12);
       const inFoodToOrgan = Boolean(blFoodBiz && blOrganBridge && idxF >= 5.88 && idxF <= 6.12);
 
@@ -941,7 +1088,7 @@ export function UnifiedProjectStage({ stageProgress, active }: UnifiedStageProps
       const seamOut = smoothstepFloat(0.88, 1.0, lp);
       const seamIn = 1 - smoothstepFloat(0.0, 0.12, lp);
       const seamDip =
-        inParityBridge || inTurboToLips || inFoodToOrgan
+        inParityBridge || inLoanToTurbo || inTurboToLips || inFoodToOrgan
           ? 0
           : chapIdx > 0 || lp > 0.5
             ? Math.max(seamIn * (chapIdx > 0 ? 1 : 0), seamOut * (chapIdx < 6 ? 1 : 0))
@@ -951,12 +1098,28 @@ export function UnifiedProjectStage({ stageProgress, active }: UnifiedStageProps
 
       // Matched lens FOV breathing across seams (preserves focal energy from outgoing -> incoming shot)
       targetFov = chapIdx === 3 ? 34 - Math.sin(lp * Math.PI) * 5.2 : chapIdx === 4 ? 30 : 34;
-      if (!inParityBridge && !inTurboToLips && !inFoodToOrgan) {
+      if (!inParityBridge && !inLoanToTurbo && !inTurboToLips && !inFoodToOrgan) {
         if (seamIn > 0.01 && chapIdx > 0) targetFov += seamIn * 4.5;
         if (seamOut > 0.01 && chapIdx < 6) targetFov -= seamOut * 3.5;
       }
 
-      if (inFoodToOrgan && blFoodBiz && blOrganBridge) {
+      if (inLoanToTurbo && blLoanTrack && blTurboRoot) {
+        // Hold exact calibrated camera & FOV behind the LoanTrack->TurbofanGuard v1 Blender bridge
+        if (idxF < 3.0) {
+          blLoanTrack.root.visible = true;
+          camGoalPos.set(0, 3.2, 5.1);
+          camGoalLook.set(0, 0.28, 0);
+        } else {
+          blTurboRoot.visible = true;
+          camGoalPos.set(0, 0.35, 5.8);
+          camGoalLook.set(0, 0, 0.5);
+        }
+        targetFov = 34;
+        camera.position.copy(camGoalPos);
+        camCurrLook.copy(camGoalLook);
+        camera.fov = 34;
+        camera.updateProjectionMatrix();
+      } else if (inFoodToOrgan && blFoodBiz && blOrganBridge) {
         // Hold exact calibrated camera & FOV behind the FoodBiz->OrganBridge v1 Blender bridge
         if (idxF < 6.0) {
           blFoodBiz.root.visible = true;
@@ -1331,10 +1494,10 @@ export function UnifiedProjectStage({ stageProgress, active }: UnifiedStageProps
       } else if (chapIdx === 6 && blOrganBridge) {
         // 07 · ORGANBRIDGE (Dynamic ambulance chase camera following the scroll-coupled corridor route)
         blOrganBridge.root.visible = true;
-        const amb = blOrganBridge.refs.AMBULANCE_Unit;
+        const amb = blOrganHeroAmb || blOrganBridge.refs.AMBULANCE_Unit;
         const baseDist = (blOrganBridge.radius / Math.sin(minFov / 2)) * 0.90;
         if (amb) {
-          const u = clamp01(lp * 0.92 + 0.04);
+          const u = clamp01(lp * 0.46 + 0.16);
           const pt = organRouteCurve.getPointAt(u);
           const tan = organRouteCurve.getTangentAt(u);
           amb.position.copy(pt);
@@ -1376,7 +1539,7 @@ export function UnifiedProjectStage({ stageProgress, active }: UnifiedStageProps
       } else {
         // Apply unique per-seam directional push/axis matching so consecutive chapters feel physically continuous
         // (Disabled during calibrated Blender bridges so entry/exit handoffs remain locked 1:1 with zero lateral slide)
-        if (!inParityBridge && !inTurboToLips && !inFoodToOrgan) {
+        if (!inParityBridge && !inLoanToTurbo && !inTurboToLips && !inFoodToOrgan) {
           if (seamOut > 0.005 && chapIdx < 6) {
             if (chapIdx === 0) camGoalPos.y -= seamOut * 1.4; // QueueFree dives down into desk plane
             if (chapIdx === 1) camGoalPos.x += seamOut * 1.6; // ParityX wipes right into LoanTrack flatbed
