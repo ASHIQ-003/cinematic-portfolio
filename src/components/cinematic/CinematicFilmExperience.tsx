@@ -852,7 +852,7 @@ export function CinematicFilmExperience() {
               {/* v1.1 QueueFree -> ParityX v1 Proof (Token Display Rows -> Bilingual Document Rules) */}
               {(() => {
                 const idxF = projectStageProgress * PORTFOLIO.projects.length;
-                const bridgePreload = idxF >= 0.35 && idxF <= 1.45;
+                const bridgePreload = idxF >= 0.15 && idxF <= 1.85;
                 const bridgeVisible = idxF >= 0.88 && idxF <= 1.12;
                 const bridgeProgress = clamp01((idxF - 0.88) / (1.12 - 0.88));
                 return (
@@ -863,7 +863,7 @@ export function CinematicFilmExperience() {
                     progress={bridgeProgress}
                     visible={bridgeVisible}
                     preload={bridgePreload}
-                    maxCache={8}
+                    maxCache={10}
                   />
                 );
               })()}
@@ -871,7 +871,7 @@ export function CinematicFilmExperience() {
               {/* v1.1 Approved Frozen Blender Cycles Document-to-Document Match Cut (ParityX -> LoanTrack) */}
               {(() => {
                 const idxF = projectStageProgress * PORTFOLIO.projects.length;
-                const bridgePreload = idxF >= 1.35 && idxF <= 2.45;
+                const bridgePreload = idxF >= 1.15 && idxF <= 2.85;
                 const bridgeVisible = idxF >= 1.88 && idxF <= 2.12;
                 const bridgeProgress = clamp01((idxF - 1.88) / (2.12 - 1.88));
                 return (
@@ -882,7 +882,7 @@ export function CinematicFilmExperience() {
                     progress={bridgeProgress}
                     visible={bridgeVisible}
                     preload={bridgePreload}
-                    maxCache={8}
+                    maxCache={10}
                   />
                 );
               })()}
@@ -890,7 +890,7 @@ export function CinematicFilmExperience() {
               {/* v1.1 Frozen LoanTrack -> TurbofanGuard v2 1080p (Chord-Clipped Laser Sweep on Blade Contours) */}
               {(() => {
                 const idxF = projectStageProgress * PORTFOLIO.projects.length;
-                const bridgePreload = idxF >= 2.35 && idxF <= 3.45;
+                const bridgePreload = idxF >= 2.15 && idxF <= 3.85;
                 const bridgeVisible = idxF >= 2.88 && idxF <= 3.12;
                 const bridgeProgress = clamp01((idxF - 2.88) / (3.12 - 2.88));
                 return (
@@ -901,7 +901,7 @@ export function CinematicFilmExperience() {
                     progress={bridgeProgress}
                     visible={bridgeVisible}
                     preload={bridgePreload}
-                    maxCache={8}
+                    maxCache={10}
                   />
                 );
               })()}
@@ -909,7 +909,7 @@ export function CinematicFilmExperience() {
               {/* v1.1 Frozen TurbofanGuard -> ReadLips v2 1080p (Precision Aerospace Landmarks -> Sculpted Lips) */}
               {(() => {
                 const idxF = projectStageProgress * PORTFOLIO.projects.length;
-                const bridgePreload = idxF >= 3.35 && idxF <= 4.45;
+                const bridgePreload = idxF >= 3.15 && idxF <= 4.85;
                 const bridgeVisible = idxF >= 3.88 && idxF <= 4.12;
                 const bridgeProgress = clamp01((idxF - 3.88) / (4.12 - 3.88));
                 return (
@@ -920,7 +920,7 @@ export function CinematicFilmExperience() {
                     progress={bridgeProgress}
                     visible={bridgeVisible}
                     preload={bridgePreload}
-                    maxCache={8}
+                    maxCache={10}
                   />
                 );
               })()}
@@ -928,7 +928,7 @@ export function CinematicFilmExperience() {
               {/* v1.1 ReadLips -> FoodBiz AI v1 Proof (Visual Speech Feature Tracks -> FSSAI Decision Panels) */}
               {(() => {
                 const idxF = projectStageProgress * PORTFOLIO.projects.length;
-                const bridgePreload = idxF >= 4.35 && idxF <= 5.45;
+                const bridgePreload = idxF >= 4.15 && idxF <= 5.85;
                 const bridgeVisible = idxF >= 4.88 && idxF <= 5.12;
                 const bridgeProgress = clamp01((idxF - 4.88) / (5.12 - 4.88));
                 return (
@@ -939,7 +939,7 @@ export function CinematicFilmExperience() {
                     progress={bridgeProgress}
                     visible={bridgeVisible}
                     preload={bridgePreload}
-                    maxCache={8}
+                    maxCache={10}
                   />
                 );
               })()}
@@ -947,7 +947,7 @@ export function CinematicFilmExperience() {
               {/* v1.1 Frozen FoodBiz AI -> OrganBridge v2 1080p (FSSAI Glass Panels -> Nocturnal Urban Corridor) */}
               {(() => {
                 const idxF = projectStageProgress * PORTFOLIO.projects.length;
-                const bridgePreload = idxF >= 5.35 && idxF <= 6.45;
+                const bridgePreload = idxF >= 5.15 && idxF <= 6.85;
                 const bridgeVisible = idxF >= 5.88 && idxF <= 6.12;
                 const bridgeProgress = clamp01((idxF - 5.88) / (6.12 - 5.88));
                 return (
@@ -958,7 +958,7 @@ export function CinematicFilmExperience() {
                     progress={bridgeProgress}
                     visible={bridgeVisible}
                     preload={bridgePreload}
-                    maxCache={8}
+                    maxCache={10}
                   />
                 );
               })()}

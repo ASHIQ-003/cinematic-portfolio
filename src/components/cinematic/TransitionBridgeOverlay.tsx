@@ -58,10 +58,12 @@ export function TransitionBridgeOverlay({
     const inFlight = new Set<number>();
 
     const evict = (protect: number) => {
+      const lastIdx = frameCount - 1;
       while (cache.size > maxCache) {
         let victim: number | null = null;
         for (const k of cache.keys()) {
-          if (k !== protect) {
+          // Protect active frame and both seam boundary frames so rapid forward/reverse flicks never flash empty
+          if (k !== protect && k !== 0 && k !== lastIdx) {
             victim = k;
             break;
           }
@@ -105,9 +107,13 @@ export function TransitionBridgeOverlay({
     };
 
     const prefetch = (center: number) => {
+      const lastIdx = frameCount - 1;
+      // Always warm boundary frames first so entry (forward) and exit (reverse) handoffs never stall
       load(center, center);
-      for (const off of [1, -1, 2, 3, -2, 4]) {
-        if (cache.size + inFlight.size >= maxCache + 3) break;
+      load(0, center);
+      load(lastIdx, center);
+      for (const off of [1, -1, 2, -2, 3, -3, 4]) {
+        if (cache.size + inFlight.size >= maxCache + 4) break;
         load(center + off, center);
       }
     };

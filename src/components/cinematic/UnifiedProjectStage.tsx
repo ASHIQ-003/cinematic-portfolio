@@ -817,13 +817,16 @@ export function UnifiedProjectStage({ stageProgress, active }: UnifiedStageProps
       }
       const winTex = new THREE.CanvasTexture(winCv);
       winTex.colorSpace = THREE.SRGBColorSpace;
+      winTex.wrapS = THREE.RepeatWrapping;
+      winTex.wrapT = THREE.RepeatWrapping;
+      winTex.repeat.set(1, 2);
       const winMat = new THREE.MeshStandardMaterial({
         map: winTex,
         emissiveMap: winTex,
         emissive: new THREE.Color(0xffffff),
-        emissiveIntensity: 0.92,
-        roughness: 0.40,
-        metalness: 0.22,
+        emissiveIntensity: 1.05,
+        roughness: 0.38,
+        metalness: 0.25,
       });
       Object.entries(h.refs).forEach(([name, obj]) => {
         if (name.startsWith("CITY_Block_") && (obj as THREE.Mesh).isMesh) {
