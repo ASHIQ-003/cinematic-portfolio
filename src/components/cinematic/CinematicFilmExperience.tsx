@@ -933,8 +933,8 @@ export function CinematicFilmExperience() {
                 const bridgeProgress = clamp01((idxF - 4.88) / (5.12 - 4.88));
                 return (
                   <TransitionBridgeOverlay
-                    key="/bridges/readlips-foodbiz-v2"
-                    basePath="/bridges/readlips-foodbiz-v2"
+                    key="/bridges/readlips-foodbiz-v2-1080p"
+                    basePath="/bridges/readlips-foodbiz-v2-1080p"
                     frameCount={90}
                     progress={bridgeProgress}
                     visible={bridgeVisible}
