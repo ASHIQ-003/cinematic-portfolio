@@ -742,7 +742,7 @@ export function CinematicFilmExperience() {
             visibility: worldCanvasOpacity > 0.005 ? "visible" : "hidden",
           }}
         >
-          <AnimaticWorldCanvas stateRef={worldStateRef} onMetrics={() => {}} />
+          <AnimaticWorldCanvas stateRef={worldStateRef} gpuBudget={budgets.gpu} onMetrics={() => {}} />
         </div>
 
         {/* STICKY MOVIE VIEWPORT (z-[10]) */}

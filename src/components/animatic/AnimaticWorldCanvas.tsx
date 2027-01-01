@@ -2,6 +2,9 @@
 
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
+import { GPU_BUDGETS, type GpuBudget } from "@/lib/performanceProfile";
+import { AdaptiveQualityController } from "@/lib/adaptiveQuality";
+import { recordRenderedFrame } from "@/lib/perfMetrics";
 
 export interface AnimaticState {
   /** 0.0 -> 1.0 global timeline progress across all 6 Acts */
@@ -167,13 +170,17 @@ const CUTOUT_FRAG = /* glsl */ `
 export function AnimaticWorldCanvas({
   stateRef,
   onMetrics,
+  gpuBudget = GPU_BUDGETS.high,
 }: {
   stateRef: React.MutableRefObject<AnimaticState>;
   onMetrics?: (m: PerfMetrics) => void;
+  gpuBudget?: GpuBudget;
 }) {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const onMetricsRef = useRef(onMetrics);
   onMetricsRef.current = onMetrics;
+  const gpuRef = useRef<GpuBudget>(gpuBudget);
+  gpuRef.current = gpuBudget;
 
   useEffect(() => {
     const el = hostRef.current;
@@ -200,7 +207,7 @@ export function AnimaticWorldCanvas({
       return;
     }
 
-    const maxDpr = window.innerWidth < 768 ? 1.0 : 1.25;
+    const maxDpr = Math.min(window.innerWidth < 768 ? 1.0 : 1.25, gpuRef.current.maxPixelRatio);
     const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
     renderer.setPixelRatio(dpr);
     renderer.setSize(w, h);
@@ -208,6 +215,21 @@ export function AnimaticWorldCanvas({
     renderer.domElement.style.background = "transparent";
     el.innerHTML = "";
     el.appendChild(renderer.domElement);
+
+    const qualityController = new AdaptiveQualityController(gpuRef.current.tier);
+    let lastAppliedDpr = dpr;
+    const unsubQuality = qualityController.subscribe((nextTier) => {
+      const nextGpu = GPU_BUDGETS[nextTier];
+      gpuRef.current = nextGpu;
+      const cap = Math.min(window.innerWidth < 768 ? 1.0 : 1.5, nextGpu.maxPixelRatio);
+      const targetDpr = Math.min(window.devicePixelRatio || 1, cap);
+      if (Math.abs(targetDpr - lastAppliedDpr) > 0.01) {
+        lastAppliedDpr = targetDpr;
+        renderer.setPixelRatio(targetDpr);
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        if (ptMat) ptMat.uniforms.uPixelRatio.value = targetDpr;
+      }
+    });
 
     let points: THREE.Points | null = null;
     let ptGeo: THREE.BufferGeometry | null = null;
@@ -509,22 +531,35 @@ export function AnimaticWorldCanvas({
     let frameCount = 0;
     let lastReport = performance.now();
     let lastFrameTime = performance.now();
+    let lastPacedMs = 0;
 
     const tick = (now: number) => {
       if (disposed) return;
       rafId = requestAnimationFrame(tick);
-      if (document.hidden) return;
+      if (document.hidden) {
+        qualityController.resetClock();
+        return;
+      }
 
+      const st = stateRef.current;
+      const p = st.progress;
+
+      // Suspend persistent particle rendering whenever hidden/inactive (Act III 3D scenes or fully dimmed)
+      if ((p >= 0.46 && p <= 0.82) || (st.particleFade ?? 0) >= 0.99) {
+        qualityController.resetClock();
+        return;
+      }
+
+      const minIntervalMs = gpuRef.current.tier === "high" ? 0 : 1000 / 30;
+      if (minIntervalMs > 0 && now - lastPacedMs < minIntervalMs - 1) return;
+      lastPacedMs = now;
+
+      const workStartMs = performance.now();
       const frameMs = now - lastFrameTime;
       lastFrameTime = now;
       frameCount++;
 
       const elapsed = clock.getElapsedTime();
-      const st = stateRef.current;
-      const p = st.progress;
-
-      // Suspend persistent particle rendering while Act III 3D scenes own the viewport
-      if (p >= 0.46 && p <= 0.82) return;
 
       // Map global scroll/playback progress (0..1) to continuous morph & camera states
       const dissolveVal = THREE.MathUtils.clamp((p - 0.015) / 0.10, 0, 1);
@@ -630,7 +665,14 @@ export function AnimaticWorldCanvas({
         cutoutMesh.visible = revealVal > 0.005 && dissolveVal < 0.99;
       }
 
+      if (ptGeo && activeCount > 0) {
+        ptGeo.setDrawRange(0, Math.round(activeCount * gpuRef.current.particleScale));
+      }
+
       renderer.render(scene, camera);
+      const workMs = performance.now() - workStartMs;
+      qualityController.sampleWorkDuration(workMs, now);
+      recordRenderedFrame(workMs, now);
 
       if (now - lastReport >= 350) {
         const fps = Math.round((frameCount * 1000) / (now - lastReport));
@@ -638,7 +680,7 @@ export function AnimaticWorldCanvas({
           fps,
           frameMs: Math.round(frameMs * 10) / 10,
           drawCalls: renderer.info.render.calls,
-          particles: activeCount,
+          particles: Math.round(activeCount * gpuRef.current.particleScale),
         });
         frameCount = 0;
         lastReport = now;
@@ -651,6 +693,7 @@ export function AnimaticWorldCanvas({
       disposed = true;
       cancelAnimationFrame(rafId);
       window.removeEventListener("resize", onResize);
+      unsubQuality();
       ptGeo?.dispose();
       ptMat?.dispose();
       lineGeo?.dispose();
