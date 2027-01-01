@@ -103,9 +103,18 @@ interface AboutMindChapterProps {
   localProgress: number;
   /** Lazily enables progressive WebP frame loading only when near/inside this chapter */
   preloadActive: boolean;
+  /** Optional adaptive asset folder ("/about-seq" desktop or "/about-seq-mobile" mobile) */
+  basePath?: string;
+  /** Optional adaptive decoded bitmap cache cap */
+  maxCache?: number;
 }
 
-export function AboutMindChapter({ localProgress, preloadActive }: AboutMindChapterProps) {
+export function AboutMindChapter({
+  localProgress,
+  preloadActive,
+  basePath = "/about-seq",
+  maxCache = MAX_CACHE,
+}: AboutMindChapterProps) {
   const p = clamp01(localProgress);
 
   // Signature vermilion "I" vertical match-cut pulse across chapter seams
@@ -126,7 +135,8 @@ export function AboutMindChapter({ localProgress, preloadActive }: AboutMindChap
           progress={p}
           active={preloadActive}
           frameCount={TOTAL_FRAMES}
-          maxCache={MAX_CACHE}
+          basePath={basePath}
+          maxCache={maxCache}
         />
       </div>
 

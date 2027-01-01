@@ -35,6 +35,11 @@ import {
   getTotalDurationLabel,
   type PlaybackMode,
 } from "@/lib/playbackTimeline";
+import {
+  detectInitialPerformanceProfile,
+  getProfileByTier,
+  type PerformanceProfile,
+} from "@/lib/performanceProfile";
 
 const ASHIQ_CHARS = ["A", "S", "H", "I", "Q"];
 const PORTFOLIO_CHARS = ["P", "O", "R", "T", "F", "O", "L", "I", "O"];
@@ -80,6 +85,18 @@ export function CinematicFilmExperience() {
   const [copied, setCopied] = useState(false);
   const [caseStudyOpen, setCaseStudyOpen] = useState(false);
   const [modalProjectId, setModalProjectId] = useState<string | null>(null);
+  const [perfProfile, setPerfProfile] = useState<PerformanceProfile>(() =>
+    getProfileByTier("desktop")
+  );
+  const [perfReady, setPerfReady] = useState(false);
+
+  useEffect(() => {
+    setPerfProfile(detectInitialPerformanceProfile());
+    setPerfReady(true);
+  }, []);
+
+  const bridgeRoot = perfProfile.useMobileAssets ? "/bridges-mobile" : "/bridges";
+  const aboutRoot = perfProfile.useMobileAssets ? "/about-seq-mobile" : "/about-seq";
   const wasAutoPlayingRef = useRef(false);
   const archivePausedRef = useRef(false);
   // Independent float64 playback accumulator prevents subpixel scroll rounding stalls at 60/120/144 Hz
@@ -779,7 +796,9 @@ export function CinematicFilmExperience() {
           >
             <AboutMindChapter
               localProgress={aboutLocalProgress}
-              preloadActive={aboutPreloadActive}
+              preloadActive={perfReady && aboutPreloadActive}
+              basePath={aboutRoot}
+              maxCache={perfProfile.aboutMaxCache}
             />
           </div>
 
@@ -847,6 +866,7 @@ export function CinematicFilmExperience() {
               <UnifiedProjectStage
                 stageProgress={projectStageProgress}
                 active={projectStageOpacity > 0.02}
+                maxPixelRatio={perfProfile.maxPixelRatio}
               />
 
               {/* v1.1 QueueFree -> ParityX v1 Proof (Token Display Rows -> Bilingual Document Rules) */}
@@ -857,13 +877,15 @@ export function CinematicFilmExperience() {
                 const bridgeProgress = clamp01((idxF - 0.88) / (1.12 - 0.88));
                 return (
                   <TransitionBridgeOverlay
-                    key="/bridges/queuefree-parityx-v1-1080p"
-                    basePath="/bridges/queuefree-parityx-v1-1080p"
+                    key={`${bridgeRoot}/queuefree-parityx-v1-1080p`}
+                    basePath={`${bridgeRoot}/queuefree-parityx-v1-1080p`}
                     frameCount={90}
                     progress={bridgeProgress}
                     visible={bridgeVisible}
-                    preload={bridgePreload}
-                    maxCache={10}
+                    preload={perfReady && bridgePreload}
+                    maxCache={perfProfile.maxCachePerBridge}
+                    globalBudget={perfProfile.globalBridgeBudget}
+                    prefetchOffsets={perfProfile.prefetchOffsets}
                   />
                 );
               })()}
@@ -876,13 +898,15 @@ export function CinematicFilmExperience() {
                 const bridgeProgress = clamp01((idxF - 1.88) / (2.12 - 1.88));
                 return (
                   <TransitionBridgeOverlay
-                    key="/bridges/parityx-loantrack-v4"
-                    basePath="/bridges/parityx-loantrack-v4"
+                    key={`${bridgeRoot}/parityx-loantrack-v4`}
+                    basePath={`${bridgeRoot}/parityx-loantrack-v4`}
                     frameCount={60}
                     progress={bridgeProgress}
                     visible={bridgeVisible}
-                    preload={bridgePreload}
-                    maxCache={10}
+                    preload={perfReady && bridgePreload}
+                    maxCache={perfProfile.maxCachePerBridge}
+                    globalBudget={perfProfile.globalBridgeBudget}
+                    prefetchOffsets={perfProfile.prefetchOffsets}
                   />
                 );
               })()}
@@ -895,13 +919,15 @@ export function CinematicFilmExperience() {
                 const bridgeProgress = clamp01((idxF - 2.88) / (3.12 - 2.88));
                 return (
                   <TransitionBridgeOverlay
-                    key="/bridges/loantrack-turbofan-v2-1080p"
-                    basePath="/bridges/loantrack-turbofan-v2-1080p"
+                    key={`${bridgeRoot}/loantrack-turbofan-v2-1080p`}
+                    basePath={`${bridgeRoot}/loantrack-turbofan-v2-1080p`}
                     frameCount={90}
                     progress={bridgeProgress}
                     visible={bridgeVisible}
-                    preload={bridgePreload}
-                    maxCache={10}
+                    preload={perfReady && bridgePreload}
+                    maxCache={perfProfile.maxCachePerBridge}
+                    globalBudget={perfProfile.globalBridgeBudget}
+                    prefetchOffsets={perfProfile.prefetchOffsets}
                   />
                 );
               })()}
@@ -914,13 +940,15 @@ export function CinematicFilmExperience() {
                 const bridgeProgress = clamp01((idxF - 3.88) / (4.12 - 3.88));
                 return (
                   <TransitionBridgeOverlay
-                    key="/bridges/turbofan-readlips-v2-1080p"
-                    basePath="/bridges/turbofan-readlips-v2-1080p"
+                    key={`${bridgeRoot}/turbofan-readlips-v2-1080p`}
+                    basePath={`${bridgeRoot}/turbofan-readlips-v2-1080p`}
                     frameCount={90}
                     progress={bridgeProgress}
                     visible={bridgeVisible}
-                    preload={bridgePreload}
-                    maxCache={10}
+                    preload={perfReady && bridgePreload}
+                    maxCache={perfProfile.maxCachePerBridge}
+                    globalBudget={perfProfile.globalBridgeBudget}
+                    prefetchOffsets={perfProfile.prefetchOffsets}
                   />
                 );
               })()}
@@ -933,13 +961,15 @@ export function CinematicFilmExperience() {
                 const bridgeProgress = clamp01((idxF - 4.88) / (5.12 - 4.88));
                 return (
                   <TransitionBridgeOverlay
-                    key="/bridges/readlips-foodbiz-v2-1080p"
-                    basePath="/bridges/readlips-foodbiz-v2-1080p"
+                    key={`${bridgeRoot}/readlips-foodbiz-v2-1080p`}
+                    basePath={`${bridgeRoot}/readlips-foodbiz-v2-1080p`}
                     frameCount={90}
                     progress={bridgeProgress}
                     visible={bridgeVisible}
-                    preload={bridgePreload}
-                    maxCache={10}
+                    preload={perfReady && bridgePreload}
+                    maxCache={perfProfile.maxCachePerBridge}
+                    globalBudget={perfProfile.globalBridgeBudget}
+                    prefetchOffsets={perfProfile.prefetchOffsets}
                   />
                 );
               })()}
@@ -952,13 +982,15 @@ export function CinematicFilmExperience() {
                 const bridgeProgress = clamp01((idxF - 5.88) / (6.12 - 5.88));
                 return (
                   <TransitionBridgeOverlay
-                    key="/bridges/foodbiz-organbridge-v2-1080p"
-                    basePath="/bridges/foodbiz-organbridge-v2-1080p"
+                    key={`${bridgeRoot}/foodbiz-organbridge-v2-1080p`}
+                    basePath={`${bridgeRoot}/foodbiz-organbridge-v2-1080p`}
                     frameCount={90}
                     progress={bridgeProgress}
                     visible={bridgeVisible}
-                    preload={bridgePreload}
-                    maxCache={10}
+                    preload={perfReady && bridgePreload}
+                    maxCache={perfProfile.maxCachePerBridge}
+                    globalBudget={perfProfile.globalBridgeBudget}
+                    prefetchOffsets={perfProfile.prefetchOffsets}
                   />
                 );
               })()}

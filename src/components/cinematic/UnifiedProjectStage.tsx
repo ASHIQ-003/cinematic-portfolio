@@ -10,6 +10,8 @@ export interface UnifiedStageProps {
   stageProgress: number;
   /** Whether the stage is currently visible in the viewport */
   active: boolean;
+  /** Adaptive WebGL devicePixelRatio cap (1.5 desktop, 1.25 mobile, 1.0 low-power) */
+  maxPixelRatio?: number;
 }
 
 function createStudioEnv(renderer: THREE.WebGLRenderer) {
@@ -151,13 +153,19 @@ const smoothstepFloat = (e0: number, e1: number, x: number) => {
   return t * t * (3 - 2 * t);
 };
 
-export function UnifiedProjectStage({ stageProgress, active }: UnifiedStageProps) {
+export function UnifiedProjectStage({
+  stageProgress,
+  active,
+  maxPixelRatio = 1.5,
+}: UnifiedStageProps) {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const webglHostRef = useRef<HTMLDivElement | null>(null);
   const canvas2dRef = useRef<HTMLCanvasElement | null>(null);
 
   const stateRef = useRef({ stageProgress, active });
   stateRef.current = { stageProgress, active };
+  const maxDprRef = useRef(maxPixelRatio);
+  maxDprRef.current = maxPixelRatio;
 
   // 1. SINGLE PERSISTENT WEBGL RENDERER (Pre-bakes QueueFree OPD + TurbofanGuard PBR once at mount)
   useEffect(() => {
@@ -199,7 +207,7 @@ export function UnifiedProjectStage({ stageProgress, active }: UnifiedStageProps
     };
     renderer.domElement.addEventListener("webglcontextlost", onContextLost, false);
     renderer.domElement.addEventListener("webglcontextrestored", onContextRestored, false);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDprRef.current));
     renderer.setSize(w, h);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.35;

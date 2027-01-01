@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { enforceGlobalBridgeBudget, registerBridgeSlot } from "@/lib/frameBudget";
 
 interface TransitionBridgeOverlayProps {
   /** Versioned base folder inside /public, e.g. "/bridges/parityx-loantrack-v3" */
@@ -13,10 +14,15 @@ interface TransitionBridgeOverlayProps {
   visible: boolean;
   /** Start lazily preloading nearby frames before entry */
   preload: boolean;
-  /** Max decoded bitmaps retained in RAM (8 * 8.29 MB ≈ 66 MB peak at 1080p) */
+  /** Max decoded bitmaps retained in RAM per bridge */
   maxCache?: number;
+  /** Shared decoded bitmap cap across ALL mounted bridges combined */
+  globalBudget?: number;
+  /** Adaptive lookahead offsets around the active frame */
+  prefetchOffsets?: number[];
 }
 
+const DEFAULT_PREFETCH = [1, -1, 2, -2, 3, -3, 4];
 const pad4 = (n: number) => String(n).padStart(4, "0");
 
 export function TransitionBridgeOverlay({
@@ -26,10 +32,14 @@ export function TransitionBridgeOverlay({
   visible,
   preload,
   maxCache = 8,
+  globalBudget = 16,
+  prefetchOffsets = DEFAULT_PREFETCH,
 }: TransitionBridgeOverlayProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const progRef = useRef(progress);
+  const visibleRef = useRef(visible);
   progRef.current = progress;
+  visibleRef.current = visible;
   const [hasFrame, setHasFrame] = useState(false);
 
   // Immediately reset displayed state whenever the versioned sequence path changes
@@ -57,26 +67,39 @@ export function TransitionBridgeOverlay({
     const cache = new Map<number, HTMLImageElement>();
     const inFlight = new Set<number>();
 
-    const evict = (protect: number) => {
+    const evictOne = (protect: number): boolean => {
       const lastIdx = frameCount - 1;
-      while (cache.size > maxCache) {
-        let victim: number | null = null;
-        for (const k of cache.keys()) {
-          // Protect active frame and both seam boundary frames so rapid forward/reverse flicks never flash empty
-          if (k !== protect && k !== 0 && k !== lastIdx) {
-            victim = k;
-            break;
-          }
+      let victim: number | null = null;
+      for (const k of cache.keys()) {
+        // Protect active frame and both seam boundary frames so rapid forward/reverse flicks never flash empty
+        if (k !== protect && k !== 0 && k !== lastIdx) {
+          victim = k;
+          break;
         }
-        if (victim === null) break;
-        const img = cache.get(victim);
-        if (img) {
-          img.onload = null;
-          img.onerror = null;
-          img.src = "";
-        }
-        cache.delete(victim);
       }
+      if (victim === null) return false;
+      const img = cache.get(victim);
+      if (img) {
+        img.onload = null;
+        img.onerror = null;
+        img.src = "";
+      }
+      cache.delete(victim);
+      return true;
+    };
+
+    const unregisterSlot = registerBridgeSlot({
+      id: basePath,
+      getSize: () => cache.size,
+      isVisible: () => visibleRef.current,
+      evictOne: () => evictOne(Math.round(progRef.current * (frameCount - 1))),
+    });
+
+    const evict = (protect: number) => {
+      while (cache.size > maxCache) {
+        if (!evictOne(protect)) break;
+      }
+      enforceGlobalBridgeBudget(globalBudget, basePath);
     };
 
     const load = (idx: number, center: number) => {
@@ -112,7 +135,7 @@ export function TransitionBridgeOverlay({
       load(center, center);
       load(0, center);
       load(lastIdx, center);
-      for (const off of [1, -1, 2, -2, 3, -3, 4]) {
+      for (const off of prefetchOffsets) {
         if (cache.size + inFlight.size >= maxCache + 4) break;
         load(center + off, center);
       }
@@ -179,6 +202,7 @@ export function TransitionBridgeOverlay({
       cancelled = true;
       cancelAnimationFrame(raf);
       ro.disconnect();
+      unregisterSlot();
       for (const img of cache.values()) {
         img.onload = null;
         img.onerror = null;
@@ -187,7 +211,7 @@ export function TransitionBridgeOverlay({
       cache.clear();
       inFlight.clear();
     };
-  }, [basePath, frameCount, maxCache, preload]);
+  }, [basePath, frameCount, globalBudget, maxCache, prefetchOffsets, preload]);
 
   return (
     <canvas

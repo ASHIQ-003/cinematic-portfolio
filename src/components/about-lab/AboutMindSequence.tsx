@@ -8,18 +8,20 @@ interface AboutMindSequenceProps {
   /** Only start progressive WebP fetching when true (never blocks initial Hero load) */
   active?: boolean;
   frameCount?: number;
+  /** Optional base folder inside /public (e.g. "/about-seq-mobile") */
+  basePath?: string;
   /** Maximum decoded RGBA frames kept in memory (12 * ~8.29 MB ≈ 99.5 MB at 1080p) */
   maxCache?: number;
   onStats?: (cached: number, total: number, frameIdx: number) => void;
 }
 
 const pad4 = (n: number) => String(n).padStart(4, "0");
-const frameUrl = (idx: number) => `/about-seq/frame_${pad4(idx)}.webp`;
 
 export function AboutMindSequence({
   progress,
   active = true,
   frameCount = 720,
+  basePath = "/about-seq",
   maxCache = 12,
   onStats,
 }: AboutMindSequenceProps) {
@@ -87,7 +89,7 @@ export function AboutMindSequence({
       inFlight.add(idx);
       const img = new Image();
       img.decoding = "async";
-      img.src = frameUrl(idx);
+      img.src = `${basePath}/frame_${pad4(idx)}.webp`;
 
       const finish = () => {
         inFlight.delete(idx);
@@ -226,7 +228,7 @@ export function AboutMindSequence({
       cache.clear();
       inFlight.clear();
     };
-  }, [active, frameCount, maxCache]);
+  }, [active, basePath, frameCount, maxCache]);
 
   return (
     <div className="relative h-full w-full bg-[#040406]">
