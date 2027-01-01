@@ -849,6 +849,25 @@ export function CinematicFilmExperience() {
                 active={projectStageOpacity > 0.02}
               />
 
+              {/* v1.1 QueueFree -> ParityX v1 Proof (Token Display Rows -> Bilingual Document Rules) */}
+              {(() => {
+                const idxF = projectStageProgress * PORTFOLIO.projects.length;
+                const bridgePreload = idxF >= 0.35 && idxF <= 1.45;
+                const bridgeVisible = idxF >= 0.88 && idxF <= 1.12;
+                const bridgeProgress = clamp01((idxF - 0.88) / (1.12 - 0.88));
+                return (
+                  <TransitionBridgeOverlay
+                    key="/bridges/queuefree-parityx-v1"
+                    basePath="/bridges/queuefree-parityx-v1"
+                    frameCount={90}
+                    progress={bridgeProgress}
+                    visible={bridgeVisible}
+                    preload={bridgePreload}
+                    maxCache={8}
+                  />
+                );
+              })()}
+
               {/* v1.1 Approved Frozen Blender Cycles Document-to-Document Match Cut (ParityX -> LoanTrack) */}
               {(() => {
                 const idxF = projectStageProgress * PORTFOLIO.projects.length;
@@ -868,7 +887,7 @@ export function CinematicFilmExperience() {
                 );
               })()}
 
-              {/* v1.1 LoanTrack -> TurbofanGuard v2 Proof (Chord-Clipped Laser Sweep on Blade Contours) */}
+              {/* v1.1 Frozen LoanTrack -> TurbofanGuard v2 1080p (Chord-Clipped Laser Sweep on Blade Contours) */}
               {(() => {
                 const idxF = projectStageProgress * PORTFOLIO.projects.length;
                 const bridgePreload = idxF >= 2.35 && idxF <= 3.45;
@@ -876,8 +895,8 @@ export function CinematicFilmExperience() {
                 const bridgeProgress = clamp01((idxF - 2.88) / (3.12 - 2.88));
                 return (
                   <TransitionBridgeOverlay
-                    key="/bridges/loantrack-turbofan-v2"
-                    basePath="/bridges/loantrack-turbofan-v2"
+                    key="/bridges/loantrack-turbofan-v2-1080p"
+                    basePath="/bridges/loantrack-turbofan-v2-1080p"
                     frameCount={90}
                     progress={bridgeProgress}
                     visible={bridgeVisible}
@@ -897,6 +916,25 @@ export function CinematicFilmExperience() {
                   <TransitionBridgeOverlay
                     key="/bridges/turbofan-readlips-v2-1080p"
                     basePath="/bridges/turbofan-readlips-v2-1080p"
+                    frameCount={90}
+                    progress={bridgeProgress}
+                    visible={bridgeVisible}
+                    preload={bridgePreload}
+                    maxCache={8}
+                  />
+                );
+              })()}
+
+              {/* v1.1 ReadLips -> FoodBiz AI v1 Proof (Visual Speech Feature Tracks -> FSSAI Decision Panels) */}
+              {(() => {
+                const idxF = projectStageProgress * PORTFOLIO.projects.length;
+                const bridgePreload = idxF >= 4.35 && idxF <= 5.45;
+                const bridgeVisible = idxF >= 4.88 && idxF <= 5.12;
+                const bridgeProgress = clamp01((idxF - 4.88) / (5.12 - 4.88));
+                return (
+                  <TransitionBridgeOverlay
+                    key="/bridges/readlips-foodbiz-v1"
+                    basePath="/bridges/readlips-foodbiz-v1"
                     frameCount={90}
                     progress={bridgeProgress}
                     visible={bridgeVisible}

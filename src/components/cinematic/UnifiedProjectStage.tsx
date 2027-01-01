@@ -1078,17 +1078,20 @@ export function UnifiedProjectStage({ stageProgress, active }: UnifiedStageProps
       if (blFoodBiz) blFoodBiz.root.visible = false;
       if (blOrganBridge) blOrganBridge.root.visible = false;
 
-      // Calibrated 1:1 Cycles bridge windows (matches Blender 33.1mm / vFov=34° coordinates)
+      // Calibrated 1:1 Cycles bridge windows across ALL 6 seams (matches Blender 33.1mm / vFov=34°)
+      const inQueueToParity = Boolean(blHospRoot && blParityX && idxF >= 0.88 && idxF <= 1.12);
       const inParityBridge = Boolean(blParityX && blLoanTrack && idxF >= 1.88 && idxF <= 2.12);
       const inLoanToTurbo = Boolean(blLoanTrack && blTurboRoot && idxF >= 2.88 && idxF <= 3.12);
       const inTurboToLips = Boolean(blTurboRoot && blReadLips && idxF >= 3.88 && idxF <= 4.12);
+      const inLipsToFood = Boolean(blReadLips && blFoodBiz && idxF >= 4.88 && idxF <= 5.12);
       const inFoodToOrgan = Boolean(blFoodBiz && blOrganBridge && idxF >= 5.88 && idxF <= 6.12);
 
-      // v1.1 P0: Unique motivated 3D match-cut transition envelopes per seam (matching camera axes & momentum)
+      // v1.1 P0: Unique motivated 3D match-cut transition envelopes per seam (all 6 now use Blender Cycles bridges!)
       const seamOut = smoothstepFloat(0.88, 1.0, lp);
       const seamIn = 1 - smoothstepFloat(0.0, 0.12, lp);
+      const inAnyBridge = inQueueToParity || inParityBridge || inLoanToTurbo || inTurboToLips || inLipsToFood || inFoodToOrgan;
       const seamDip =
-        inParityBridge || inLoanToTurbo || inTurboToLips || inFoodToOrgan
+        inAnyBridge
           ? 0
           : chapIdx > 0 || lp > 0.5
             ? Math.max(seamIn * (chapIdx > 0 ? 1 : 0), seamOut * (chapIdx < 6 ? 1 : 0))
@@ -1098,12 +1101,42 @@ export function UnifiedProjectStage({ stageProgress, active }: UnifiedStageProps
 
       // Matched lens FOV breathing across seams (preserves focal energy from outgoing -> incoming shot)
       targetFov = chapIdx === 3 ? 34 - Math.sin(lp * Math.PI) * 5.2 : chapIdx === 4 ? 30 : 34;
-      if (!inParityBridge && !inLoanToTurbo && !inTurboToLips && !inFoodToOrgan) {
+      if (!inAnyBridge) {
         if (seamIn > 0.01 && chapIdx > 0) targetFov += seamIn * 4.5;
         if (seamOut > 0.01 && chapIdx < 6) targetFov -= seamOut * 3.5;
       }
 
-      if (inLoanToTurbo && blLoanTrack && blTurboRoot) {
+      if (inQueueToParity && blHospRoot && blParityX) {
+        if (idxF < 1.0) {
+          blHospRoot.visible = true;
+          camGoalPos.set(2.8, 3.8, 4.6);
+          camGoalLook.set(0.4, 0.9, -0.8);
+        } else {
+          blParityX.root.visible = true;
+          camGoalPos.set(0, 3.45, 4.8);
+          camGoalLook.set(0, 0.22, 0);
+        }
+        targetFov = 34;
+        camera.position.copy(camGoalPos);
+        camCurrLook.copy(camGoalLook);
+        camera.fov = 34;
+        camera.updateProjectionMatrix();
+      } else if (inLipsToFood && blReadLips && blFoodBiz) {
+        if (idxF < 5.0) {
+          blReadLips.root.visible = true;
+          camGoalPos.set(0, 0.08, 4.45);
+          camGoalLook.set(0, -0.08, 0.15);
+        } else {
+          blFoodBiz.root.visible = true;
+          camGoalPos.set(0.8, 4.0, 6.4);
+          camGoalLook.set(0, 1.8, 0.1);
+        }
+        targetFov = 34;
+        camera.position.copy(camGoalPos);
+        camCurrLook.copy(camGoalLook);
+        camera.fov = 34;
+        camera.updateProjectionMatrix();
+      } else if (inLoanToTurbo && blLoanTrack && blTurboRoot) {
         // Hold exact calibrated camera & FOV behind the LoanTrack->TurbofanGuard v1 Blender bridge
         if (idxF < 3.0) {
           blLoanTrack.root.visible = true;
@@ -1539,7 +1572,7 @@ export function UnifiedProjectStage({ stageProgress, active }: UnifiedStageProps
       } else {
         // Apply unique per-seam directional push/axis matching so consecutive chapters feel physically continuous
         // (Disabled during calibrated Blender bridges so entry/exit handoffs remain locked 1:1 with zero lateral slide)
-        if (!inParityBridge && !inLoanToTurbo && !inTurboToLips && !inFoodToOrgan) {
+        if (!inAnyBridge) {
           if (seamOut > 0.005 && chapIdx < 6) {
             if (chapIdx === 0) camGoalPos.y -= seamOut * 1.4; // QueueFree dives down into desk plane
             if (chapIdx === 1) camGoalPos.x += seamOut * 1.6; // ParityX wipes right into LoanTrack flatbed
