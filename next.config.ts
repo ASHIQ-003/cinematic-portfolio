@@ -15,6 +15,7 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: "/about-seq/:path*", headers: IMMUTABLE_CACHE },
+      { source: "/bridges/:path*", headers: IMMUTABLE_CACHE },
       { source: "/models/:path*", headers: IMMUTABLE_CACHE },
       { source: "/previews/:path*", headers: IMMUTABLE_CACHE },
       { source: "/images/:path*", headers: IMMUTABLE_CACHE },

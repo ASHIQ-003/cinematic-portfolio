@@ -603,18 +603,300 @@ export function UnifiedProjectStage({ stageProgress, active }: UnifiedStageProps
     let blFoodBiz: GlbHandle | null = null;
     let blOrganBridge: GlbHandle | null = null;
 
+    let blReadLipsLowerLip: THREE.Object3D | null = null;
+    let blReadLipsLowerBaseY = 0;
+    const blReadLipsLowerMarkers: { obj: THREE.Object3D; baseY: number }[] = [];
+    let blReadLipsContour: THREE.LineLoop | null = null;
+    const blReadLipsBasePts: { x: number; y: number; z: number; isLow: boolean }[] = [];
+
     loadGlbAsset("/models/parityx_docs.glb", undefined, (h) => { blParityX = h; });
     loadGlbAsset("/models/loantrack_scanner.glb", undefined, (h) => { blLoanTrack = h; });
-    loadGlbAsset("/models/readlips_head.glb", undefined, (h) => { blReadLips = h; });
-    loadGlbAsset("/models/foodbiz_kitchen.glb", undefined, (h) => { blFoodBiz = h; });
-    loadGlbAsset("/models/organbridge_city.glb", undefined, (h) => { blOrganBridge = h; });
+    loadGlbAsset("/models/readlips_head.glb", undefined, (h) => {
+      blReadLips = h;
+      // Hide legacy blocky rectangular lips, static lip dots & chunky ROI bars to match v2 bridge seamlessly
+      Object.entries(h.refs).forEach(([name, obj]) => {
+        if (
+          name === "LIP_Upper" ||
+          name === "LIP_Lower" ||
+          name.startsWith("LM_Lip_") ||
+          name.startsWith("ROI_Bar_")
+        ) {
+          obj.visible = false;
+        }
+      });
+
+      // Exact glTF Y-up coordinates converted from Blender Z-up (x, y, z) -> (x, z, -y)
+      const lipMat = new THREE.MeshStandardMaterial({
+        color: 0x17191d,
+        metalness: 0.35,
+        roughness: 0.28,
+        envMapIntensity: 1.5,
+      });
+
+      const buildThreeLip = (isUpper: boolean) => {
+        const segsU = 32;
+        const pts: THREE.Vector3[] = [];
+        for (let iu = 0; iu <= segsU; iu++) {
+          const u = (iu / segsU) * 2 - 1;
+          const x = u * 0.225;
+          const taper = Math.sqrt(Math.max(0, 1 - u * u));
+          let y: number;
+          let z: number;
+          if (isUpper) {
+            const bow = -0.011 * Math.exp(-Math.pow(u / 0.18, 2)) + 0.016 * Math.exp(-Math.pow((Math.abs(u) - 0.24) / 0.22, 2));
+            y = -0.322 + (bow - 0.022 * u * u) * (0.45 + 0.55 * taper);
+            z = 0.905 + 0.028 * Math.pow(taper, 1.2);
+          } else {
+            y = -0.362 - 0.014 * Math.pow(taper, 1.1) + 0.018 * u * u;
+            z = 0.905 + 0.032 * Math.pow(taper, 1.2);
+          }
+          pts.push(new THREE.Vector3(x, y, z));
+        }
+        const curve = new THREE.CatmullRomCurve3(pts);
+        const geo = new THREE.TubeGeometry(curve, 32, isUpper ? 0.024 : 0.028, 12, false);
+        geo.scale(1, 0.92, 1.05);
+        return new THREE.Mesh(geo, lipMat);
+      };
+
+      const upperMesh = buildThreeLip(true);
+      const lowerMesh = buildThreeLip(false);
+      h.root.add(upperMesh);
+      h.root.add(lowerMesh);
+      blReadLipsLowerLip = lowerMesh;
+      blReadLipsLowerBaseY = lowerMesh.position.y;
+
+      // 16 precision optical landmarks + hairline contour loop matching v2 bridge
+      const mVerm = new THREE.MeshBasicMaterial({ color: 0xeb240a });
+      const mCyan = new THREE.MeshBasicMaterial({ color: 0x38b8e6 });
+      const lmGeo = new THREE.SphereGeometry(0.013, 12, 10);
+      const lineVerts: number[] = [];
+
+      for (let i = 0; i < 16; i++) {
+        const ang = (2 * Math.PI * i) / 16;
+        const u = Math.cos(ang);
+        const isUp = Math.sin(ang) >= 0;
+        const taper = Math.sqrt(Math.max(0, 1 - u * u));
+        const x = u * 0.232;
+        const y = isUp
+          ? -0.322 + (-0.008 * Math.exp(-Math.pow(u / 0.2, 2)) + 0.015 * Math.exp(-Math.pow((Math.abs(u) - 0.26) / 0.24, 2)) + 0.044 * taper - 0.014 * u * u)
+          : -0.360 - (0.052 * taper - 0.014 * u * u);
+        const z = 0.946 + 0.022 * taper;
+        const dot = new THREE.Mesh(lmGeo, i % 4 === 0 ? mVerm : mCyan);
+        dot.position.set(x, y, z);
+        h.root.add(dot);
+        blReadLipsBasePts.push({ x, y, z, isLow: !isUp });
+        if (!isUp) blReadLipsLowerMarkers.push({ obj: dot, baseY: y });
+        lineVerts.push(x, y, z);
+      }
+
+      const loopGeo = new THREE.BufferGeometry();
+      loopGeo.setAttribute("position", new THREE.Float32BufferAttribute(lineVerts, 3));
+      const loopMat = new THREE.LineBasicMaterial({ color: 0xe02e0f, transparent: true, opacity: 0.82 });
+      blReadLipsContour = new THREE.LineLoop(loopGeo, loopMat);
+      h.root.add(blReadLipsContour);
+
+      // 4 hairline machine-vision ROI corner brackets (matching v2 Blender reticle)
+      const brMat = new THREE.LineBasicMaterial({ color: 0xe6240a, transparent: true, opacity: 0.9 });
+      const x0 = -0.34, x1 = 0.34, y0 = -0.49, y1 = -0.19, bz = 0.975, arm = 0.068;
+      const bracketPaths = [
+        [x0, y1 - arm, bz, x0, y1, bz, x0 + arm, y1, bz],
+        [x1 - arm, y1, bz, x1, y1, bz, x1, y1 - arm, bz],
+        [x1, y0 + arm, bz, x1, y0, bz, x1 - arm, y0, bz],
+        [x0 + arm, y0, bz, x0, y0, bz, x0, y0 + arm, bz],
+      ];
+      bracketPaths.forEach((arr) => {
+        const bg = new THREE.BufferGeometry();
+        bg.setAttribute("position", new THREE.Float32BufferAttribute(arr, 3));
+        h.root.add(new THREE.Line(bg, brMat));
+      });
+    });
+    const blFoodPanels: { mesh: THREE.Mesh; baseY: number }[] = [];
+    loadGlbAsset("/models/foodbiz_kitchen.glb", undefined, (h) => {
+      blFoodBiz = h;
+      // Hide legacy blocky NODE_* boxes so live WebGL displays the exact same BASIC / STATE / CENTRAL glass panels
+      ["NODE_Basic", "NODE_State", "NODE_Central"].forEach((nm) => {
+        if (h.refs[nm]) h.refs[nm].visible = false;
+      });
+      const texLoader = new THREE.TextureLoader();
+      const specs = [
+        { key: "basic", x: -1.85, y: 2.95, z: 0.25 },
+        { key: "state", x: 0.0, y: 3.25, z: 0.25 },
+        { key: "central", x: 1.85, y: 3.55, z: 0.25 },
+      ];
+      specs.forEach((sp) => {
+        const tex = texLoader.load(`/images/foodbiz/panel_${sp.key}.png`);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        const mat = new THREE.MeshBasicMaterial({
+          map: tex,
+          transparent: true,
+          opacity: 0.98,
+          side: THREE.DoubleSide,
+        });
+        const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.18, 0.48), mat);
+        mesh.position.set(sp.x, sp.y, sp.z);
+        h.root.add(mesh);
+        blFoodPanels.push({ mesh, baseY: sp.y });
+      });
+    });
+    let blOrganHeroAmb: THREE.Object3D | null = null;
+    loadGlbAsset("/models/organbridge_city.glb", undefined, (h) => {
+      blOrganBridge = h;
+      // Hide legacy floating routes, tiny ambulance box, and blocks obstructing the arterial corridor
+      Object.entries(h.refs).forEach(([name, obj]) => {
+        if (
+          name.startsWith("ROUTE_") ||
+          name.startsWith("AMB_") ||
+          name === "CITY_Block_09" ||
+          name === "CITY_Block_10"
+        ) {
+          obj.visible = false;
+        }
+      });
+
+      // Procedural arterial road & dashed lane markings canvas texture (matches v2 Blender deck)
+      const roadCv = document.createElement("canvas");
+      roadCv.width = 512;
+      roadCv.height = 384;
+      const rctx = roadCv.getContext("2d");
+      if (rctx) {
+        rctx.fillStyle = "#0e1117";
+        rctx.fillRect(0, 0, 512, 384);
+        for (let gx = 48; gx < 512; gx += 80) {
+          rctx.fillStyle = "#181c23";
+          rctx.fillRect(gx - 9, 0, 18, 384);
+          rctx.fillStyle = "#586678";
+          for (let y = 6; y < 384; y += 18) rctx.fillRect(gx - 1, y, 2, 9);
+        }
+        for (let gy = 48; gy < 384; gy += 80) {
+          rctx.fillStyle = "#181c23";
+          rctx.fillRect(0, gy - 10, 512, 20);
+          rctx.fillStyle = "#586678";
+          for (let x = 6; x < 512; x += 18) rctx.fillRect(x, gy - 1, 9, 2);
+        }
+        const hy = 192;
+        rctx.fillStyle = "#20242c";
+        rctx.fillRect(0, hy - 19, 512, 38);
+        rctx.fillStyle = "#8c98a8";
+        rctx.fillRect(0, hy - 19, 512, 2);
+        rctx.fillRect(0, hy + 17, 512, 2);
+        rctx.fillStyle = "#e2e8f0";
+        for (let x = 8; x < 512; x += 22) rctx.fillRect(x, hy - 1, 11, 2);
+      }
+      const roadTex = new THREE.CanvasTexture(roadCv);
+      roadTex.colorSpace = THREE.SRGBColorSpace;
+      const plinth = h.refs.CITY_Plinth as THREE.Mesh | undefined;
+      if (plinth && plinth.isMesh) {
+        plinth.material = new THREE.MeshStandardMaterial({
+          map: roadTex,
+          roughness: 0.62,
+          metalness: 0.15,
+          envMapIntensity: 1.0,
+        });
+      }
+
+      // Subtle warm/cool illuminated building facade window grid (matches v2 Blender skyline)
+      const winCv = document.createElement("canvas");
+      winCv.width = 128;
+      winCv.height = 256;
+      const wctx = winCv.getContext("2d");
+      if (wctx) {
+        wctx.fillStyle = "#10141b";
+        wctx.fillRect(0, 0, 128, 256);
+        for (let row = 9; row < 245; row += 14) {
+          for (let col = 9; col < 119; col += 16) {
+            const hash = Math.sin(row * 12.9898 + col * 78.233) * 43758.5453;
+            const frac = hash - Math.floor(hash);
+            if (frac < 0.36) {
+              wctx.fillStyle = frac < 0.16 ? "#f0c686" : "#76b6e4";
+            } else {
+              wctx.fillStyle = "#181e28";
+            }
+            wctx.fillRect(col, row, 7, 6);
+          }
+        }
+      }
+      const winTex = new THREE.CanvasTexture(winCv);
+      winTex.colorSpace = THREE.SRGBColorSpace;
+      winTex.wrapS = THREE.RepeatWrapping;
+      winTex.wrapT = THREE.RepeatWrapping;
+      winTex.repeat.set(1, 2);
+      const winMat = new THREE.MeshStandardMaterial({
+        map: winTex,
+        emissiveMap: winTex,
+        emissive: new THREE.Color(0xffffff),
+        emissiveIntensity: 1.05,
+        roughness: 0.38,
+        metalness: 0.25,
+      });
+      Object.entries(h.refs).forEach(([name, obj]) => {
+        if (name.startsWith("CITY_Block_") && (obj as THREE.Mesh).isMesh) {
+          (obj as THREE.Mesh).material = winMat;
+        }
+      });
+
+      // Glowing red rooftop hospital '+' crosses matching v2 Blender landmarks
+      const crossMat = new THREE.MeshBasicMaterial({ color: 0xf52914 });
+      const addCross = (x: number, y: number, z: number) => {
+        const g = new THREE.Group();
+        g.position.set(x, y, z);
+        g.add(new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.03, 0.08), crossMat));
+        g.add(new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.03, 0.28), crossMat));
+        h.root.add(g);
+      };
+      addCross(-2.55, 1.48, 1.14);
+      addCross(2.45, 1.72, -1.05);
+
+      // Ground-level road-locked glowing cyan emergency corridor (matches v2 Blender spline)
+      const roadCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-2.55, 0.04, 1.14),
+        new THREE.Vector3(-1.50, 0.04, 0.10),
+        new THREE.Vector3(0.00, 0.04, 0.10),
+        new THREE.Vector3(1.40, 0.04, 0.10),
+        new THREE.Vector3(2.45, 0.04, -1.05),
+      ]);
+      const tubeGeo = new THREE.TubeGeometry(roadCurve, 40, 0.032, 8, false);
+      const tubeMat = new THREE.MeshBasicMaterial({ color: 0x33ccf5 });
+      h.root.add(new THREE.Mesh(tubeGeo, tubeMat));
+
+      // Matching Hero Sculpted Ambulance driving cleanly along the ground-level road corridor
+      const ambGrp = new THREE.Group();
+      const mWhite = new THREE.MeshStandardMaterial({ color: 0xe6ebf2, roughness: 0.28, metalness: 0.15 });
+      const mGlass = new THREE.MeshStandardMaterial({ color: 0x0d141f, roughness: 0.1, metalness: 0.8 });
+      const mDark = new THREE.MeshStandardMaterial({ color: 0x111419, roughness: 0.6 });
+      const mRed = new THREE.MeshBasicMaterial({ color: 0xf2240f });
+      const mBlue = new THREE.MeshBasicMaterial({ color: 0x2eb8ff });
+      const cabin = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.22, 0.24), mWhite);
+      cabin.position.set(-0.08, 0.16, 0);
+      const cab = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.15, 0.22), mWhite);
+      cab.position.set(0.24, 0.12, 0);
+      const stL = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.04, 0.01), mRed);
+      stL.position.set(-0.08, 0.15, 0.122);
+      const stR = stL.clone();
+      stR.position.z = -0.122;
+      const ws = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.19), mGlass);
+      ws.position.set(0.31, 0.16, 0);
+      const barR = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.03, 0.08), mRed);
+      barR.position.set(0.08, 0.29, 0.045);
+      const barB = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.03, 0.08), mBlue);
+      barB.position.set(0.08, 0.29, -0.045);
+      ambGrp.add(cabin, cab, stL, stR, ws, barR, barB);
+      [-0.18, 0.22].forEach((wx) => {
+        [-0.12, 0.12].forEach((wz) => {
+          const wh = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, 0.035), mDark);
+          wh.position.set(wx, 0.045, wz);
+          ambGrp.add(wh);
+        });
+      });
+      h.root.add(ambGrp);
+      blOrganHeroAmb = ambGrp;
+    });
 
     const organRouteCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(-2.3, 0.28, 1.0),
-      new THREE.Vector3(-1.1, 0.48, 0.65),
-      new THREE.Vector3(0.05, 0.66, -0.05),
-      new THREE.Vector3(1.15, 0.48, -0.62),
-      new THREE.Vector3(2.25, 0.28, -0.95),
+      new THREE.Vector3(-2.55, 0.03, 1.14),
+      new THREE.Vector3(-1.50, 0.03, 0.10),
+      new THREE.Vector3(0.00, 0.03, 0.10),
+      new THREE.Vector3(1.40, 0.03, 0.10),
+      new THREE.Vector3(2.45, 0.03, -1.05),
     ]);
 
     // 1) Load QueueFree OPD Blender GLB (204 KB meshopt)
@@ -674,9 +956,10 @@ export function UnifiedProjectStage({ stageProgress, active }: UnifiedStageProps
           STAGE_ExhaustCone: { explodeZ: -2.28, spinSpeed: 0.0 },
         };
 
-        // Note: glTF exports Blender Z-up as Three.js Y-up, so the engine axial axis maps cleanly along local +Y (nose) -> -Y (exhaust),
-        // with the open cutaway facing local +Z. Rotate +90° around Z so nose points LEFT (-X), exhaust points RIGHT (+X), cutaway faces camera (+Z).
+        // Use ZYX Euler order so (0, +PI/2, +PI/2) faces the frontal intake straight toward +Z (matching
+        // LoanTrack->Turbofan v2 Frame 89), and (0, 0, +PI/2) shows the classic side-facing cutaway.
         const wrapper = new THREE.Group();
+        wrapper.rotation.order = "ZYX";
         wrapper.rotation.set(0, 0, Math.PI * 0.5);
         wrapper.add(model);
 
@@ -759,18 +1042,18 @@ export function UnifiedProjectStage({ stageProgress, active }: UnifiedStageProps
     }[] = [
       // 0: QueueFree — Clinical architectural daylight
       { exp: 1.24, hemi: 0.78, key: 2.35, fill: 1.15, rim: 1.45, accent: 5.5, keyCol: 0xf8fafc, rimCol: 0xbae6fd, accentCol: 0xff5733 },
-      // 1: ParityX — Editorial inspection (fixes white-paper overexposure so body copy is razor-sharp)
-      { exp: 0.96, hemi: 0.42, key: 1.65, fill: 0.65, rim: 1.25, accent: 6.2, keyCol: 0xfff7ed, rimCol: 0x93c5fd, accentCol: 0xff3b1d },
-      // 2: LoanTrack — High-contrast forensic scanner
-      { exp: 1.12, hemi: 0.46, key: 2.05, fill: 0.85, rim: 2.15, accent: 8.5, keyCol: 0xf1f5f9, rimCol: 0x38bdf8, accentCol: 0xff3b1d },
+      // 1: ParityX — Editorial inspection matched to Blender bridge luminance
+      { exp: 1.02, hemi: 0.48, key: 1.85, fill: 0.78, rim: 1.45, accent: 6.2, keyCol: 0xfff7ed, rimCol: 0x93c5fd, accentCol: 0xff3b1d },
+      // 2: LoanTrack — High-contrast forensic scanner matched to ParityX->LoanTrack v4
+      { exp: 1.06, hemi: 0.50, key: 2.00, fill: 0.88, rim: 2.15, accent: 8.2, keyCol: 0xf1f5f9, rimCol: 0x38bdf8, accentCol: 0xff3b1d },
       // 3: TurbofanGuard — Aerospace metallic studio
       { exp: 1.44, hemi: 0.72, key: 3.35, fill: 1.40, rim: 2.75, accent: 9.0, keyCol: 0xffffff, rimCol: 0x93c5fd, accentCol: 0xff3b1d },
-      // 4: ReadLips — Dark graphite film-noir sculpture (restores dark matte graphite contrast)
-      { exp: 0.88, hemi: 0.24, key: 1.25, fill: 0.35, rim: 2.20, accent: 8.8, keyCol: 0xe2e8f0, rimCol: 0x60a5fa, accentCol: 0xff3b1d },
-      // 5: FoodBiz AI — Warm culinary bistro + cool regulatory uplight
-      { exp: 1.18, hemi: 0.56, key: 2.30, fill: 0.95, rim: 1.75, accent: 6.8, keyCol: 0xffedd5, rimCol: 0x93c5fd, accentCol: 0xff6b35 },
-      // 6: OrganBridge — Nocturnal urban helicopter sweep
-      { exp: 1.16, hemi: 0.40, key: 1.95, fill: 0.72, rim: 2.35, accent: 9.5, keyCol: 0xe0f2fe, rimCol: 0x38bdf8, accentCol: 0xff3b1d },
+      // 4: ReadLips — Dark graphite sculpture with crisp optical cyan/vermilion rim matching v2 bridge
+      { exp: 1.06, hemi: 0.36, key: 1.85, fill: 0.65, rim: 2.65, accent: 8.8, keyCol: 0xf0f4f8, rimCol: 0x52c7f7, accentCol: 0xff3b1d },
+      // 5: FoodBiz AI — Warm culinary bistro + cool regulatory panel uplight
+      { exp: 1.24, hemi: 0.62, key: 2.45, fill: 1.05, rim: 1.95, accent: 7.0, keyCol: 0xffedd5, rimCol: 0x93c5fd, accentCol: 0xff6b35 },
+      // 6: OrganBridge — Nocturnal urban helicopter sweep matching v2 Blender bridge
+      { exp: 1.28, hemi: 0.48, key: 2.15, fill: 0.84, rim: 2.85, accent: 9.8, keyCol: 0xe0f2fe, rimCol: 0x38bdf8, accentCol: 0xff3b1d },
     ];
     const tmpKeyCol = new THREE.Color();
     const tmpRimCol = new THREE.Color();
@@ -803,27 +1086,166 @@ export function UnifiedProjectStage({ stageProgress, active }: UnifiedStageProps
       const hFov = 2 * Math.atan(Math.tan(vFov / 2) * camera.aspect);
       const minFov = Math.min(vFov, hFov);
 
-      // Hide all 7 asset roots cleanly, then show active chapter
+      // Reset root offsets deterministically before rendering so reverse scrolling is 100% artifact-free
+      if (blParityX) {
+        blParityX.root.visible = false;
+        blParityX.root.position.set(0, 0, 0);
+      }
+      if (blLoanTrack) {
+        blLoanTrack.root.visible = false;
+        blLoanTrack.root.position.set(0, 0, 0);
+      }
+      if (blTurboRoot) {
+        blTurboRoot.visible = false;
+        blTurboRoot.position.set(0, 0, 0);
+        blTurboRoot.rotation.set(0, 0, Math.PI * 0.5);
+        blTurboRoot.scale.set(1, 1, 1);
+      }
+      if (blReadLips) {
+        blReadLips.root.visible = false;
+        blReadLips.root.position.set(0, 0, 0);
+        blReadLips.root.scale.set(1, 1, 1);
+      }
       if (blHospRoot) blHospRoot.visible = false;
       hospitalGroup.visible = false;
-      if (blTurboRoot) blTurboRoot.visible = false;
       engineGroup.visible = false;
-      if (blParityX) blParityX.root.visible = false;
-      if (blLoanTrack) blLoanTrack.root.visible = false;
-      if (blReadLips) blReadLips.root.visible = false;
       if (blFoodBiz) blFoodBiz.root.visible = false;
       if (blOrganBridge) blOrganBridge.root.visible = false;
 
-      // Motivated atmospheric & lens transition breathing between chapters (replaces repetitive red bar wipe)
-      const seamProximity = Math.min(lp, 1 - lp);
-      const seamDip = chapIdx > 0 || lp > 0.5 ? Math.max(0, 1 - seamProximity / 0.055) : 0;
+      // Calibrated 1:1 Cycles bridge windows across ALL 6 seams (matches Blender 33.1mm / vFov=34°)
+      const inQueueToParity = Boolean(blHospRoot && blParityX && idxF >= 0.88 && idxF <= 1.12);
+      const inParityBridge = Boolean(blParityX && blLoanTrack && idxF >= 1.88 && idxF <= 2.12);
+      const inLoanToTurbo = Boolean(blLoanTrack && blTurboRoot && idxF >= 2.88 && idxF <= 3.12);
+      const inTurboToLips = Boolean(blTurboRoot && blReadLips && idxF >= 3.88 && idxF <= 4.12);
+      const inLipsToFood = Boolean(blReadLips && blFoodBiz && idxF >= 4.88 && idxF <= 5.12);
+      const inFoodToOrgan = Boolean(blFoodBiz && blOrganBridge && idxF >= 5.88 && idxF <= 6.12);
+
+      // v1.1 P0: Unique motivated 3D match-cut transition envelopes per seam (all 6 now use Blender Cycles bridges!)
+      const seamOut = smoothstepFloat(0.88, 1.0, lp);
+      const seamIn = 1 - smoothstepFloat(0.0, 0.12, lp);
+      const inAnyBridge = inQueueToParity || inParityBridge || inLoanToTurbo || inTurboToLips || inLipsToFood || inFoodToOrgan;
+      const seamDip =
+        inAnyBridge
+          ? 0
+          : chapIdx > 0 || lp > 0.5
+            ? Math.max(seamIn * (chapIdx > 0 ? 1 : 0), seamOut * (chapIdx < 6 ? 1 : 0))
+            : 0;
       iBeamMat.opacity = 0;
-      renderer.toneMappingExposure = lerp(renderer.toneMappingExposure, prof.exp * (1 - seamDip * 0.28), 0.14);
+      renderer.toneMappingExposure = lerp(renderer.toneMappingExposure, prof.exp * (1 - seamDip * 0.22), 0.14);
 
-      // Default cinematic lens breathing per chapter
+      // Matched lens FOV breathing across seams (preserves focal energy from outgoing -> incoming shot)
       targetFov = chapIdx === 3 ? 34 - Math.sin(lp * Math.PI) * 5.2 : chapIdx === 4 ? 30 : 34;
+      if (!inAnyBridge) {
+        if (seamIn > 0.01 && chapIdx > 0) targetFov += seamIn * 4.5;
+        if (seamOut > 0.01 && chapIdx < 6) targetFov -= seamOut * 3.5;
+      }
 
-      if (chapIdx === 0) {
+      if (inQueueToParity && blHospRoot && blParityX) {
+        if (idxF < 1.0) {
+          blHospRoot.visible = true;
+          camGoalPos.set(2.8, 3.8, 4.6);
+          camGoalLook.set(0.4, 0.9, -0.8);
+        } else {
+          blParityX.root.visible = true;
+          camGoalPos.set(0, 3.45, 4.8);
+          camGoalLook.set(0, 0.22, 0);
+        }
+        targetFov = 34;
+        camera.position.copy(camGoalPos);
+        camCurrLook.copy(camGoalLook);
+        camera.fov = 34;
+        camera.updateProjectionMatrix();
+      } else if (inLipsToFood && blReadLips && blFoodBiz) {
+        if (idxF < 5.0) {
+          blReadLips.root.visible = true;
+          camGoalPos.set(0, 0.08, 4.45);
+          camGoalLook.set(0, -0.08, 0.15);
+        } else {
+          blFoodBiz.root.visible = true;
+          camGoalPos.set(0.8, 4.0, 6.4);
+          camGoalLook.set(0, 1.8, 0.1);
+        }
+        targetFov = 34;
+        camera.position.copy(camGoalPos);
+        camCurrLook.copy(camGoalLook);
+        camera.fov = 34;
+        camera.updateProjectionMatrix();
+      } else if (inLoanToTurbo && blLoanTrack && blTurboRoot) {
+        // Hold exact calibrated frontal intake camera, orientation & FOV behind LoanTrack->Turbofan v2 Frame 89
+        if (idxF < 3.0) {
+          blLoanTrack.root.visible = true;
+          camGoalPos.set(0, 3.2, 5.1);
+          camGoalLook.set(0, 0.28, 0);
+        } else {
+          blTurboRoot.visible = true;
+          blTurboRoot.rotation.set(0, Math.PI * 0.5, Math.PI * 0.5);
+          camGoalPos.set(0, 0.35, 5.8);
+          camGoalLook.set(0, 0, 0.5);
+        }
+        targetFov = 34;
+        camera.position.copy(camGoalPos);
+        camCurrLook.copy(camGoalLook);
+        camera.fov = 34;
+        camera.updateProjectionMatrix();
+      } else if (inFoodToOrgan && blFoodBiz && blOrganBridge) {
+        // Hold exact calibrated low-angle ambulance tracking shot behind FoodBiz->OrganBridge v2 Frame 89
+        if (idxF < 6.0) {
+          blFoodBiz.root.visible = true;
+          camGoalPos.set(2.2, 4.4, 6.8);
+          camGoalLook.set(0, 1.4, 0);
+        } else {
+          blOrganBridge.root.visible = true;
+          const pt89 = organRouteCurve.getPointAt(0.62);
+          const tan89 = organRouteCurve.getTangentAt(0.62);
+          if (blOrganHeroAmb) {
+            blOrganHeroAmb.position.copy(pt89);
+            blOrganHeroAmb.rotation.y = Math.atan2(-tan89.z, tan89.x);
+          }
+          camGoalPos.set(
+            pt89.x - tan89.x * 2.15,
+            pt89.y + 1.05,
+            pt89.z - tan89.z * 2.15 + 0.95
+          );
+          camGoalLook.set(pt89.x + 0.35, pt89.y + 0.18, pt89.z - 0.1);
+        }
+        targetFov = 34;
+        camera.position.copy(camGoalPos);
+        camCurrLook.copy(camGoalLook);
+        camera.fov = 34;
+        camera.updateProjectionMatrix();
+      } else if (inParityBridge && blParityX && blLoanTrack) {
+        // Hold exact calibrated camera & FOV behind the Blender bridge so entry/exit handoffs match 1:1 with zero jump
+        if (idxF < 2.0) {
+          blParityX.root.visible = true;
+          camGoalPos.set(0, 3.45, 4.8);
+          camGoalLook.set(0, 0.22, 0);
+        } else {
+          blLoanTrack.root.visible = true;
+          camGoalPos.set(0, 3.2, 5.1);
+          camGoalLook.set(0, 0.28, 0);
+        }
+        targetFov = 34;
+        camera.position.copy(camGoalPos);
+        camCurrLook.copy(camGoalLook);
+        camera.fov = 34;
+        camera.updateProjectionMatrix();
+      } else if (inTurboToLips && blTurboRoot && blReadLips) {
+        // Hold exact calibrated camera & FOV behind the Turbofan->ReadLips v1 Blender bridge (zero entry/exit jump)
+        if (idxF < 4.0) {
+          blTurboRoot.visible = true;
+          camGoalPos.set(0, 0.35, 5.8);
+          camGoalLook.set(0, 0, 0.5);
+        } else {
+          blReadLips.root.visible = true;
+          camGoalPos.set(0, 0.08, 4.45);
+          camGoalLook.set(0, -0.08, 0.15);
+        }
+        targetFov = 34;
+        camera.position.copy(camGoalPos);
+        camCurrLook.copy(camGoalLook);
+        camera.fov = 34;
+        camera.updateProjectionMatrix();
+      } else if (chapIdx === 0) {
         accentLight.position.set(2.3, 1.5, 0);
 
         const qProg = clamp01(idxF);
@@ -916,12 +1338,28 @@ export function UnifiedProjectStage({ stageProgress, active }: UnifiedStageProps
         const zoom = smoothstepFloat(0.28, 0.76, lp);
         const dist = lerp(baseDist * 0.98, baseDist * 0.58, zoom);
         const cx = lerp(blParityX.center.x, blParityX.center.x + 1.02, zoom);
+        // Smoothly release from QueueFree->ParityX Frame 89 (0, 3.45, 4.8) & lock into ParityX->LoanTrack Frame 0
+        const bridgeExit = smoothstepFloat(0.12, 0.36, lp);
+        const bridgeEntry = smoothstepFloat(0.64, 0.88, lp);
+        const rawPosX = cx + Math.sin(lerp(-0.18, 0.12, lp)) * dist * 0.28;
+        const rawPosY = blParityX.center.y + lerp(0.74, 0.64, zoom) * dist;
+        const rawPosZ = blParityX.center.z + lerp(0.66, 0.58, zoom) * dist;
+        const outPosX = lerp(0, rawPosX, bridgeExit);
+        const outPosY = lerp(3.45, rawPosY, bridgeExit);
+        const outPosZ = lerp(4.8, rawPosZ, bridgeExit);
+        const outLookX = lerp(0, cx, bridgeExit);
+        const outLookY = lerp(0.22, blParityX.center.y + 0.14, bridgeExit);
+        const outLookZ = lerp(0, blParityX.center.z - zoom * 0.16, bridgeExit);
         camGoalPos.set(
-          cx + Math.sin(lerp(-0.18, 0.12, lp)) * dist * 0.28,
-          blParityX.center.y + lerp(0.74, 0.64, zoom) * dist,
-          blParityX.center.z + lerp(0.66, 0.58, zoom) * dist
+          lerp(outPosX, 0, bridgeEntry),
+          lerp(outPosY, 3.45, bridgeEntry),
+          lerp(outPosZ, 4.8, bridgeEntry)
         );
-        camGoalLook.set(cx, blParityX.center.y + 0.14, blParityX.center.z - zoom * 0.16);
+        camGoalLook.set(
+          lerp(outLookX, 0, bridgeEntry),
+          lerp(outLookY, 0.22, bridgeEntry),
+          lerp(outLookZ, 0, bridgeEntry)
+        );
       } else if (chapIdx === 2 && blLoanTrack) {
         // 03 · LOANTRACK (Scroll-coupled optical flatbed scan sweep + sequential OCR layer lift — fully reversible!)
         blLoanTrack.root.visible = true;
@@ -941,18 +1379,28 @@ export function UnifiedProjectStage({ stageProgress, active }: UnifiedStageProps
         const baseDist = (blLoanTrack.radius / Math.sin(minFov / 2)) * 0.90;
         const angle = lerp(-0.54, 0.46, lp);
         const dist = baseDist * lerp(0.96, 0.78, Math.sin(lp * Math.PI));
+        // Smoothly release from exact Blender bridge Frame 59 pose over lp ∈ [0.12, 0.36] (zero exit jump)
+        const bridgeExit = smoothstepFloat(0.12, 0.36, lp);
+        const rawPosX = blLoanTrack.center.x + Math.sin(angle) * dist * 0.72;
+        const rawPosY = blLoanTrack.center.y + lerp(0.68, 0.52, lp) * dist;
+        const rawPosZ = blLoanTrack.center.z + Math.cos(angle) * dist * 0.76;
         camGoalPos.set(
-          blLoanTrack.center.x + Math.sin(angle) * dist * 0.72,
-          blLoanTrack.center.y + lerp(0.68, 0.52, lp) * dist,
-          blLoanTrack.center.z + Math.cos(angle) * dist * 0.76
+          lerp(0, rawPosX, bridgeExit),
+          lerp(3.2, rawPosY, bridgeExit),
+          lerp(5.1, rawPosZ, bridgeExit)
         );
-        camGoalLook.set(blLoanTrack.center.x, blLoanTrack.center.y + 0.22, blLoanTrack.center.z);
+        camGoalLook.set(
+          lerp(0, blLoanTrack.center.x, bridgeExit),
+          lerp(0.28, blLoanTrack.center.y + 0.22, bridgeExit),
+          lerp(0, blLoanTrack.center.z, bridgeExit)
+        );
       } else if (chapIdx === 3) {
         accentLight.position.set(0, 0, -0.35);
 
         // 6-Beat TurbofanGuard Choreography (0..1 across chapter):
         const cp = clamp01(idxF - 3);
-        const explodeCurve = smoothstepFloat(0.26, 0.48, cp) * (1 - smoothstepFloat(0.74, 0.90, cp));
+        // Delay axial explosion until after intake handoff completes so the engine opens naturally
+        const explodeCurve = smoothstepFloat(0.30, 0.52, cp) * (1 - smoothstepFloat(0.74, 0.88, cp));
         const degradePulse = smoothstepFloat(0.58, 0.74, cp) * (1 - smoothstepFloat(0.84, 0.96, cp));
 
         if (blTurboRoot) {
@@ -993,17 +1441,37 @@ export function UnifiedProjectStage({ stageProgress, active }: UnifiedStageProps
           cAttr.needsUpdate = true;
           airflowPts.visible = cp > 0.32;
 
+          // Smoothly rotate from frontal intake (matches LoanTrack->Turbofan v2 Frame 89) -> side-facing cutaway
+          const turnToSide = smoothstepFloat(0.12, 0.38, cp);
+          blTurboRoot.rotation.set(0, lerp(Math.PI * 0.5, 0, turnToSide), Math.PI * 0.5);
+
           // Larger hero scale assembled; pulls back smoothly at peak explosion so exhaust tip never clips
           const baseDist = (blTurboRadius / Math.sin(minFov / 2)) * 0.86;
           const closeIn = Math.sin(smoothstepFloat(0.16, 0.84, cp) * Math.PI) * 0.10;
           const angle = lerp(0.38, 1.08, cp) + Math.sin(t * 0.32) * 0.03;
           const dist = baseDist * (1.0 - closeIn + explodeCurve * 0.34);
+          // Smoothly release from LoanTrack->Turbofan intake Frame 89 & lock into Turbofan->ReadLips Frame 0
+          const bridgeExit = smoothstepFloat(0.12, 0.34, cp);
+          const bridgeEntry = smoothstepFloat(0.68, 0.88, cp);
+          const rawPosX = blTurboCenter.x + Math.sin(angle) * dist;
+          const rawPosY = blTurboCenter.y + lerp(0.22, 0.12, cp) * dist;
+          const rawPosZ = blTurboCenter.z + Math.cos(angle) * dist;
+          const outPosX = lerp(0, rawPosX, bridgeExit);
+          const outPosY = lerp(0.35, rawPosY, bridgeExit);
+          const outPosZ = lerp(5.8, rawPosZ, bridgeExit);
+          const outLookX = lerp(0, blTurboCenter.x, bridgeExit);
+          const outLookY = lerp(0, blTurboCenter.y, bridgeExit);
+          const outLookZ = lerp(0.5, blTurboCenter.z, bridgeExit);
           camGoalPos.set(
-            blTurboCenter.x + Math.sin(angle) * dist,
-            blTurboCenter.y + lerp(0.22, 0.12, cp) * dist,
-            blTurboCenter.z + Math.cos(angle) * dist
+            lerp(outPosX, 0, bridgeEntry),
+            lerp(outPosY, 0.35, bridgeEntry),
+            lerp(outPosZ, 5.8, bridgeEntry)
           );
-          camGoalLook.set(blTurboCenter.x, blTurboCenter.y, blTurboCenter.z);
+          camGoalLook.set(
+            lerp(outLookX, 0, bridgeEntry),
+            lerp(outLookY, 0, bridgeEntry),
+            lerp(outLookZ, 0.5, bridgeEntry)
+          );
         } else {
           engineGroup.visible = true;
           if (airflowPts.parent !== engineGroup) {
@@ -1053,9 +1521,24 @@ export function UnifiedProjectStage({ stageProgress, active }: UnifiedStageProps
         blReadLips.root.visible = true;
         accentLight.position.set(lerp(-1.9, 2.1, smoothstepFloat(0.1, 0.85, lp)), -0.1, 1.35);
         const jaw = blReadLips.refs.HEAD_Jaw;
+        const speakWave = Math.abs(Math.sin(lp * Math.PI * 6 + t * 1.8));
         if (jaw && blReadLips.basePos.HEAD_Jaw) {
-          const speakWave = Math.abs(Math.sin(lp * Math.PI * 6 + t * 1.8));
-          jaw.position.y = blReadLips.basePos.HEAD_Jaw.y - speakWave * 0.11;
+          jaw.position.y = blReadLips.basePos.HEAD_Jaw.y - speakWave * 0.055;
+        }
+        // Synchronize sculpted lower lip & hairline tracking contour with speech articulation
+        const lipDip = speakWave * 0.036;
+        if (blReadLipsLowerLip) {
+          blReadLipsLowerLip.position.y = blReadLipsLowerBaseY - lipDip;
+        }
+        blReadLipsLowerMarkers.forEach((m) => {
+          m.obj.position.y = m.baseY - lipDip;
+        });
+        if (blReadLipsContour) {
+          const posAttr = blReadLipsContour.geometry.getAttribute("position") as THREE.BufferAttribute;
+          blReadLipsBasePts.forEach((bp, idx) => {
+            posAttr.setXYZ(idx, bp.x, bp.isLow ? bp.y - lipDip : bp.y, bp.z);
+          });
+          posAttr.needsUpdate = true;
         }
         blReadLips.root.rotation.x = Math.sin(lp * Math.PI * 2) * 0.045;
         const zoom = smoothstepFloat(0.26, 0.76, lp);
@@ -1063,63 +1546,99 @@ export function UnifiedProjectStage({ stageProgress, active }: UnifiedStageProps
         const dist = lerp(baseDist * 1.02, baseDist * 0.68, zoom);
         const angle = lerp(-0.48, 0.34, lp) + Math.sin(t * 0.4) * 0.04;
         const ty = lerp(blReadLips.center.y + 0.02, blReadLips.center.y - 0.24, zoom);
+        // Smoothly release from exact Turbofan->ReadLips v1 bridge Frame 89 pose over lp ∈ [0.12, 0.34]
+        const bridgeExit = smoothstepFloat(0.12, 0.34, lp);
+        const rawPosX = blReadLips.center.x + Math.sin(angle) * dist;
+        const rawPosY = ty + 0.08;
+        const rawPosZ = blReadLips.center.z + Math.cos(angle) * dist;
         camGoalPos.set(
-          blReadLips.center.x + Math.sin(angle) * dist,
-          ty + 0.08,
-          blReadLips.center.z + Math.cos(angle) * dist
+          lerp(0, rawPosX, bridgeExit),
+          lerp(0.08, rawPosY, bridgeExit),
+          lerp(4.45, rawPosZ, bridgeExit)
         );
-        camGoalLook.set(blReadLips.center.x, ty, blReadLips.center.z + 0.28);
+        camGoalLook.set(
+          lerp(0, blReadLips.center.x, bridgeExit),
+          lerp(-0.08, ty, bridgeExit),
+          lerp(0.15, blReadLips.center.z + 0.28, bridgeExit)
+        );
       } else if (chapIdx === 5 && blFoodBiz) {
-        // 06 · FOODBIZ AI (Sequential FSSAI tier elevation with elastic settle + warm-to-cyan decision light shift)
+        // 06 · FOODBIZ AI (Preserves exact BASIC / STATE / CENTRAL glass panels + 1:1 entry/exit camera locks)
         blFoodBiz.root.visible = true;
         const decideShift = smoothstepFloat(0.28, 0.78, lp);
         accentLight.position.set(lerp(-1.1, 1.1, decideShift), 2.1, 0.85);
         accentLight.color.lerp(tmpAccCol.setHex(decideShift > 0.5 ? 0x38bdf8 : 0xff8c42), 0.12);
-        const easeOutBackNode = (x: number) => {
-          const c = 1.65;
-          return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2);
-        };
-        ["NODE_Basic", "NODE_State", "NODE_Central"].forEach((nm, i) => {
-          const nd = blFoodBiz?.refs[nm];
-          if (nd && blFoodBiz?.basePos[nm]) {
-            const tierLift = easeOutBackNode(clamp01((lp - (0.10 + i * 0.16)) / 0.24));
-            nd.position.y = blFoodBiz.basePos[nm].y + tierLift * (0.28 + i * 0.12) + Math.sin(t * 2.0 + i * 1.1) * 0.03;
-            nd.scale.setScalar(0.88 + tierLift * 0.18);
-          }
+        // Subtle living hover on the high-res textured glass panels (pinned at exact seam heights at entry/exit)
+        const hoverEnv = Math.sin(lp * Math.PI);
+        blFoodPanels.forEach((fp, i) => {
+          fp.mesh.position.y = fp.baseY + Math.sin(t * 1.8 + i * 1.1) * 0.03 * hoverEnv;
         });
         const baseDist = (blFoodBiz.radius / Math.sin(minFov / 2)) * 0.94;
         const angle = lerp(0.58, -0.32, lp);
         const dist = baseDist * lerp(0.98, 0.82, Math.sin(lp * Math.PI));
+        const rawPosX = blFoodBiz.center.x + Math.sin(angle) * dist * 0.72;
+        const rawPosY = blFoodBiz.center.y + lerp(0.64, 0.56, lp) * dist;
+        const rawPosZ = blFoodBiz.center.z + Math.cos(angle) * dist * 0.76;
+        const rawLookX = blFoodBiz.center.x;
+        const rawLookY = blFoodBiz.center.y + 0.18;
+        const rawLookZ = blFoodBiz.center.z - 0.15;
+        // Seamless release from ReadLips->FoodBiz v2 Frame 89 (0.8, 4.0, 6.4) & lock into FoodBiz->OrganBridge v2 Frame 0 (2.2, 4.4, 6.8)
+        const bridgeExit = smoothstepFloat(0.12, 0.36, lp);
+        const bridgeEntry = smoothstepFloat(0.64, 0.88, lp);
+        const outPosX = lerp(0.8, rawPosX, bridgeExit);
+        const outPosY = lerp(4.0, rawPosY, bridgeExit);
+        const outPosZ = lerp(6.4, rawPosZ, bridgeExit);
+        const outLookX = lerp(0, rawLookX, bridgeExit);
+        const outLookY = lerp(1.8, rawLookY, bridgeExit);
+        const outLookZ = lerp(0.1, rawLookZ, bridgeExit);
         camGoalPos.set(
-          blFoodBiz.center.x + Math.sin(angle) * dist * 0.72,
-          blFoodBiz.center.y + lerp(0.64, 0.56, lp) * dist,
-          blFoodBiz.center.z + Math.cos(angle) * dist * 0.76
+          lerp(outPosX, 2.2, bridgeEntry),
+          lerp(outPosY, 4.4, bridgeEntry),
+          lerp(outPosZ, 6.8, bridgeEntry)
         );
-        camGoalLook.set(blFoodBiz.center.x, blFoodBiz.center.y + 0.18, blFoodBiz.center.z - 0.15);
+        camGoalLook.set(
+          lerp(outLookX, 0, bridgeEntry),
+          lerp(outLookY, 1.4, bridgeEntry),
+          lerp(outLookZ, 0, bridgeEntry)
+        );
       } else if (chapIdx === 6 && blOrganBridge) {
-        // 07 · ORGANBRIDGE (Dynamic ambulance chase camera following the scroll-coupled corridor route)
+        // 07 · ORGANBRIDGE (Low-angle ambulance tracking shot continuing EXACTLY from FoodBiz->OrganBridge v2 Frame 89)
         blOrganBridge.root.visible = true;
-        const amb = blOrganBridge.refs.AMBULANCE_Unit;
+        const amb = blOrganHeroAmb || blOrganBridge.refs.AMBULANCE_Unit;
         const baseDist = (blOrganBridge.radius / Math.sin(minFov / 2)) * 0.90;
+        const bridgeExit = smoothstepFloat(0.12, 0.42, lp);
         if (amb) {
-          const u = clamp01(lp * 0.92 + 0.04);
+          const u = clamp01(0.62 + lp * 0.30);
           const pt = organRouteCurve.getPointAt(u);
           const tan = organRouteCurve.getTangentAt(u);
           amb.position.copy(pt);
-          amb.rotation.y = Math.atan2(tan.x, tan.z) - Math.PI * 0.5;
+          amb.rotation.y = Math.atan2(-tan.z, tan.x);
           accentLight.position.set(pt.x, pt.y + 0.78, pt.z);
-          // Camera swoops down from urban overview into motivated behind-and-above chase shot
-          const chase = smoothstepFloat(0.18, 0.78, lp);
-          const chasePos = pt.clone().addScaledVector(tan, -baseDist * lerp(0.55, 0.42, chase));
+          // Match exact Blender Frame 89 low-angle hero tracking camera at seam, then gently lift for city view
+          const pt89 = organRouteCurve.getPointAt(0.62);
+          const tan89 = organRouteCurve.getTangentAt(0.62);
+          const entryPosX = pt89.x - tan89.x * 2.15;
+          const entryPosY = pt89.y + 1.05;
+          const entryPosZ = pt89.z - tan89.z * 2.15 + 0.95;
+          const entryLookX = pt89.x + 0.35;
+          const entryLookY = pt89.y + 0.18;
+          const entryLookZ = pt89.z - 0.1;
+
+          const liftOut = smoothstepFloat(0.28, 0.85, lp);
+          const rawPosX = lerp(pt.x - tan.x * 2.2, blOrganBridge.center.x - baseDist * 0.35, liftOut);
+          const rawPosY = lerp(pt.y + 1.15, blOrganBridge.center.y + baseDist * 0.48, liftOut);
+          const rawPosZ = lerp(pt.z - tan.z * 2.2 + 0.95, blOrganBridge.center.z + baseDist * 0.65, liftOut);
+          const rawLookX = lerp(pt.x + 0.25, blOrganBridge.center.x, liftOut);
+          const rawLookY = lerp(pt.y + 0.18, blOrganBridge.center.y + 0.22, liftOut);
+          const rawLookZ = lerp(pt.z, blOrganBridge.center.z, liftOut);
           camGoalPos.set(
-            lerp(blOrganBridge.center.x - baseDist * 0.45, chasePos.x, chase),
-            blOrganBridge.center.y + lerp(baseDist * 0.62, baseDist * 0.34, chase),
-            lerp(blOrganBridge.center.z + baseDist * 0.72, chasePos.z, chase)
+            lerp(entryPosX, rawPosX, bridgeExit),
+            lerp(entryPosY, rawPosY, bridgeExit),
+            lerp(entryPosZ, rawPosZ, bridgeExit)
           );
           camGoalLook.set(
-            lerp(blOrganBridge.center.x, pt.x, chase),
-            blOrganBridge.center.y + 0.22,
-            lerp(blOrganBridge.center.z, pt.z, chase)
+            lerp(entryLookX, rawLookX, bridgeExit),
+            lerp(entryLookY, rawLookY, bridgeExit),
+            lerp(entryLookZ, rawLookZ, bridgeExit)
           );
         } else {
           accentLight.position.set(0.0, 1.5, 0.0);
@@ -1134,7 +1653,7 @@ export function UnifiedProjectStage({ stageProgress, active }: UnifiedStageProps
         }
       }
 
-      // Smooth damped camera glide + subtle lens FOV breathing across chapters
+      // Smooth damped camera glide + subtle lens FOV breathing + matched seam camera momentum
       if (!camInitialized) {
         camera.position.copy(camGoalPos);
         camCurrLook.copy(camGoalLook);
@@ -1142,10 +1661,30 @@ export function UnifiedProjectStage({ stageProgress, active }: UnifiedStageProps
         camera.updateProjectionMatrix();
         camInitialized = true;
       } else {
-        camera.position.lerp(camGoalPos, 0.11);
-        camCurrLook.lerp(camGoalLook, 0.12);
+        // Apply unique per-seam directional push/axis matching so consecutive chapters feel physically continuous
+        // (Disabled during calibrated Blender bridges so entry/exit handoffs remain locked 1:1 with zero lateral slide)
+        if (!inAnyBridge) {
+          if (seamOut > 0.005 && chapIdx < 6) {
+            if (chapIdx === 0) camGoalPos.y -= seamOut * 1.4; // QueueFree dives down into desk plane
+            if (chapIdx === 1) camGoalPos.x += seamOut * 1.6; // ParityX wipes right into LoanTrack flatbed
+            if (chapIdx === 2) { camGoalPos.y -= seamOut * 0.9; camGoalPos.z -= seamOut * 1.1; } // LoanTrack drops low into Turbine intake
+            if (chapIdx === 3) camGoalPos.z -= seamOut * 1.8; // Turbofan pushes through circular exhaust -> ReadLips
+            if (chapIdx === 4) camGoalPos.y += seamOut * 1.4; // ReadLips lifts upward into FoodBiz kitchen
+            if (chapIdx === 5) camGoalPos.y += seamOut * 2.1; // FoodBiz climbs aerial into OrganBridge city
+          }
+          if (seamIn > 0.005 && chapIdx > 0) {
+            if (chapIdx === 1) camGoalPos.y += seamIn * 1.2; // ParityX rises from desk plane
+            if (chapIdx === 2) camGoalPos.x -= seamIn * 1.5; // LoanTrack enters from left matching ParityX momentum
+            if (chapIdx === 3) camGoalPos.z += seamIn * 1.4; // Turbofan reveals back from macro intake
+            if (chapIdx === 4) camGoalPos.z += seamIn * 1.3; // ReadLips pulls back from circular axis
+            if (chapIdx === 5) camGoalPos.y -= seamIn * 1.1; // FoodBiz settles from above
+            if (chapIdx === 6) camGoalPos.y += seamIn * 1.8; // OrganBridge descends from aerial overview
+          }
+        }
+        camera.position.lerp(camGoalPos, 0.12);
+        camCurrLook.lerp(camGoalLook, 0.13);
         if (Math.abs(camera.fov - targetFov) > 0.05) {
-          camera.fov = lerp(camera.fov, targetFov, 0.08);
+          camera.fov = lerp(camera.fov, targetFov, 0.09);
           camera.updateProjectionMatrix();
         }
       }
