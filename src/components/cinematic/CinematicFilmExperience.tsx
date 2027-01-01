@@ -10,7 +10,6 @@ import {
   Check,
   Compass,
   Copy,
-  Film,
   Layers,
   Pause,
   Play,
@@ -616,13 +615,10 @@ export function CinematicFilmExperience() {
             <button
               type="button"
               onClick={() => jumpToChapter(0)}
-              className="font-mono text-[11px] font-semibold tracking-[0.18em] text-white uppercase hover:text-[#ff3b1d]"
+              className="font-mono text-[11px] font-semibold tracking-[0.14em] text-[#f5f5f5] hover:text-[#ff4525]"
             >
               ASHIQ RAHMAN S.
             </button>
-            <span className="hidden rounded border border-[#ff3b1d]/40 bg-[#ff3b1d]/10 px-2 py-0.5 font-mono text-[9px] tracking-[0.14em] text-[#ff3b1d] uppercase sm:inline-block">
-              CINEMATIC FILM
-            </span>
           </div>
 
           {/* Chapter Scrubber */}
@@ -1076,7 +1072,7 @@ export function CinematicFilmExperience() {
                       <span className="font-mono text-[10px] font-semibold tracking-[0.16em] text-zinc-200 uppercase">
                         {beat.label}
                       </span>
-                      <span className="rounded-full border border-white/20 bg-black/80 px-2.5 py-0.5 font-mono text-[9px] tracking-[0.12em] text-zinc-200 uppercase">
+                      <span className="font-mono text-[10px] tracking-[0.04em] text-[#b5b5b5]">
                         {study.statusTag}
                       </span>
                     </div>
@@ -1386,26 +1382,6 @@ export function CinematicFilmExperience() {
               </div>
             );
           })()}
-
-          {/* Bottom-Right Scroll Cue (Hidden during opening intro) */}
-          <div
-            className={`pointer-events-none fixed right-5 bottom-4 z-30 hidden items-center gap-2 rounded-full border border-white/15 bg-black/85 px-3 py-1.5 font-mono text-[9px] tracking-[0.14em] text-zinc-400 uppercase transition-opacity duration-500 sm:flex ${
-              introDone ? "opacity-100" : "opacity-0"
-            }`}
-          >
-            <Film size={10} className="text-[#ff3b1d]" />
-            <span>
-              {progress < 0.03
-                ? "SCROLL TO ENTER"
-                : progress < 0.215
-                  ? "ABOUT ME · SIX CHAPTERS"
-                  : progress < 0.268
-                    ? "NEURAL MANIFOLD → HOSPITAL MORPH"
-                    : progress < 0.84
-                      ? "ENGINEERING SHOWCASES"
-                      : "ENGINEERING ARCHIVE & FINALE"}
-            </span>
-          </div>
         </div>
       </div>
 

@@ -200,7 +200,8 @@ export function AnimaticWorldCanvas({
       return;
     }
 
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
+    const maxDpr = window.innerWidth < 768 ? 1.0 : 1.25;
+    const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
     renderer.setPixelRatio(dpr);
     renderer.setSize(w, h);
     renderer.setClearColor(0x000000, 0);
@@ -497,7 +498,7 @@ export function AnimaticWorldCanvas({
       const nh = window.innerHeight;
       camera.aspect = nw / nh;
       camera.updateProjectionMatrix();
-      const ndpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      const ndpr = Math.min(window.devicePixelRatio || 1, window.innerWidth < 768 ? 1.0 : 1.5);
       renderer.setPixelRatio(ndpr);
       renderer.setSize(nw, nh);
       if (ptMat) ptMat.uniforms.uPixelRatio.value = ndpr;

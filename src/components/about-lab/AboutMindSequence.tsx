@@ -52,7 +52,7 @@ export function AboutMindSequence({
     if (!active) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const ctx = canvas.getContext("2d");
+    const ctx = canvas.getContext("2d", { alpha: false });
     if (!ctx) return;
 
     const reducedMotion =
@@ -159,12 +159,17 @@ export function AboutMindSequence({
       };
     };
 
+    let lastPrefetchDir: 1 | -1 = 1;
+
     const prefetchWindow = (centerIdx: number) => {
+      if (lastTargetIdx !== -1 && centerIdx !== lastTargetIdx) {
+        lastPrefetchDir = centerIdx > lastTargetIdx ? 1 : -1;
+      }
       loadFrame(centerIdx, centerIdx);
       if (reducedMotion) return;
-      const offsets = [1, 2, -1, 3, 4, -2, 5, 6, -3, 7, 8];
+      const offsets = [1, 2, -1, 3, 4, -2, 5, 6, -3];
       for (const off of offsets) {
-        const candidate = centerIdx + off;
+        const candidate = centerIdx + off * lastPrefetchDir;
         if (candidate >= 0 && candidate < frameCount) {
           if (cache.size + inFlight.size >= maxCache + 4) break;
           loadFrame(candidate, centerIdx);

@@ -42,8 +42,8 @@ const CHAPTERS: ChapterSpec[] = [
   },
   {
     id: "builder",
-    eyebrow: "03 / 06 · THE BUILDER",
-    title: "I turn complexity into systems.",
+    eyebrow: "03 / 06 · Builder",
+    title: "I build systems that work beyond the prototype.",
     body: "Full-stack development, software architecture, cybersecurity, and resilient infrastructure built from first principles.",
     start: 252 / TOTAL_FRAMES,
     end: 384 / TOTAL_FRAMES,
@@ -51,8 +51,8 @@ const CHAPTERS: ChapterSpec[] = [
   },
   {
     id: "researcher",
-    eyebrow: "04 / 06 · THE RESEARCHER",
-    title: "I question. Experiment. Validate.",
+    eyebrow: "04 / 06 · Researcher",
+    title: "Research driven by evidence.",
     body: "Rigorous experimentation, analytical modeling, and disciplined validation — testing assumptions until the evidence holds.",
     start: 384 / TOTAL_FRAMES,
     end: 504 / TOTAL_FRAMES,
