@@ -857,8 +857,8 @@ export function CinematicFilmExperience() {
                 const bridgeProgress = clamp01((idxF - 0.88) / (1.12 - 0.88));
                 return (
                   <TransitionBridgeOverlay
-                    key="/bridges/queuefree-parityx-v1"
-                    basePath="/bridges/queuefree-parityx-v1"
+                    key="/bridges/queuefree-parityx-v1-1080p"
+                    basePath="/bridges/queuefree-parityx-v1-1080p"
                     frameCount={90}
                     progress={bridgeProgress}
                     visible={bridgeVisible}
@@ -933,8 +933,8 @@ export function CinematicFilmExperience() {
                 const bridgeProgress = clamp01((idxF - 4.88) / (5.12 - 4.88));
                 return (
                   <TransitionBridgeOverlay
-                    key="/bridges/readlips-foodbiz-v1"
-                    basePath="/bridges/readlips-foodbiz-v1"
+                    key="/bridges/readlips-foodbiz-v2"
+                    basePath="/bridges/readlips-foodbiz-v2"
                     frameCount={90}
                     progress={bridgeProgress}
                     visible={bridgeVisible}
