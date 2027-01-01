@@ -887,7 +887,7 @@ export function CinematicFilmExperience() {
                 );
               })()}
 
-              {/* v1.1 FoodBiz AI -> OrganBridge v1 Proof (Regulatory Decision Graph -> Medical Corridor) */}
+              {/* v1.1 FoodBiz AI -> OrganBridge v2 Proof (FSSAI Glass Panels -> Nocturnal Urban Corridor) */}
               {(() => {
                 const idxF = projectStageProgress * PORTFOLIO.projects.length;
                 const bridgePreload = idxF >= 5.35 && idxF <= 6.45;
@@ -895,8 +895,8 @@ export function CinematicFilmExperience() {
                 const bridgeProgress = clamp01((idxF - 5.88) / (6.12 - 5.88));
                 return (
                   <TransitionBridgeOverlay
-                    key="/bridges/foodbiz-organbridge-v1"
-                    basePath="/bridges/foodbiz-organbridge-v1"
+                    key="/bridges/foodbiz-organbridge-v2"
+                    basePath="/bridges/foodbiz-organbridge-v2"
                     frameCount={90}
                     progress={bridgeProgress}
                     visible={bridgeVisible}
