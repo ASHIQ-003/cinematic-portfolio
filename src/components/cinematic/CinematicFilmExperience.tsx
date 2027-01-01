@@ -254,7 +254,7 @@ export function CinematicFilmExperience() {
     const ready = document.fonts ? document.fonts.ready : Promise.resolve();
     ready.then(() => {
       if (!cancelled) {
-        buildAndPlayIntro(true);
+        buildAndPlayIntro(false);
       }
     });
     return () => {
