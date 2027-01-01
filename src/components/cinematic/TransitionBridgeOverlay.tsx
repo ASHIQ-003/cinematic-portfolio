@@ -155,10 +155,10 @@ export function TransitionBridgeOverlay({
 
     let lastPrefetchDir: 1 | -1 = 1;
 
-    const prefetch = (center: number) => {
+    const prefetch = (center: number, prevCenter: number) => {
       const lastIdx = frameCount - 1;
-      if (lastTargetIdx !== -1 && center !== lastTargetIdx) {
-        lastPrefetchDir = center > lastTargetIdx ? 1 : -1;
+      if (prevCenter !== -1 && center !== prevCenter) {
+        lastPrefetchDir = center > prevCenter ? 1 : -1;
       }
       // Always warm active frame + both boundary frames first so rapid forward/reverse flicks never stall
       load(center, center);
@@ -184,7 +184,7 @@ export function TransitionBridgeOverlay({
     const ro = new ResizeObserver(resize);
     ro.observe(canvas);
 
-    prefetch(Math.max(0, Math.min(frameCount - 1, Math.round(progRef.current * (frameCount - 1)))));
+    prefetch(Math.max(0, Math.min(frameCount - 1, Math.round(progRef.current * (frameCount - 1)))), -1);
 
     const minFrameMs = targetFps > 0 ? 1000 / targetFps : 0;
     let lastTickMs = 0;
@@ -196,8 +196,9 @@ export function TransitionBridgeOverlay({
       lastTickMs = nowMs;
       const target = Math.max(0, Math.min(frameCount - 1, Math.round(progRef.current * (frameCount - 1))));
       if (target !== lastTargetIdx) {
+        const prevTarget = lastTargetIdx;
         lastTargetIdx = target;
-        prefetch(target);
+        prefetch(target, prevTarget);
       }
       // Skip expensive drawImage work completely while this bridge is hidden (preload-only)
       if (!visibleRef.current) return;

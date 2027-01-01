@@ -161,9 +161,9 @@ export function AboutMindSequence({
 
     let lastPrefetchDir: 1 | -1 = 1;
 
-    const prefetchWindow = (centerIdx: number) => {
-      if (lastTargetIdx !== -1 && centerIdx !== lastTargetIdx) {
-        lastPrefetchDir = centerIdx > lastTargetIdx ? 1 : -1;
+    const prefetchWindow = (centerIdx: number, prevIdx: number) => {
+      if (prevIdx !== -1 && centerIdx !== prevIdx) {
+        lastPrefetchDir = centerIdx > prevIdx ? 1 : -1;
       }
       loadFrame(centerIdx, centerIdx);
       if (reducedMotion) return;
@@ -221,7 +221,7 @@ export function AboutMindSequence({
       0,
       Math.min(frameCount - 1, Math.round(progRef.current * (frameCount - 1)))
     );
-    prefetchWindow(initialIdx);
+    prefetchWindow(initialIdx, -1);
 
     const minFrameMs = targetFps > 0 ? 1000 / targetFps : 0;
     let lastTickMs = 0;
@@ -238,8 +238,9 @@ export function AboutMindSequence({
       );
 
       if (targetIdx !== lastTargetIdx) {
+        const prevIdx = lastTargetIdx;
         lastTargetIdx = targetIdx;
-        prefetchWindow(targetIdx);
+        prefetchWindow(targetIdx, prevIdx);
       }
 
       const best = findBestCached(targetIdx);

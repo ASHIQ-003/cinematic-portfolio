@@ -78,14 +78,6 @@ const CHAPTERS: ChapterSpec[] = [
   },
 ];
 
-const SEAMS = [
-  120 / TOTAL_FRAMES,
-  252 / TOTAL_FRAMES,
-  384 / TOTAL_FRAMES,
-  504 / TOTAL_FRAMES,
-  612 / TOTAL_FRAMES,
-];
-
 /**
  * Strictly non-overlapping chapter envelope:
  * - Outgoing chapter fades to 0 by (seam - 0.004)
@@ -126,16 +118,6 @@ export function AboutMindChapter({
 }: AboutMindChapterProps) {
   const p = clamp01(localProgress);
 
-  // Signature vermilion "I" vertical match-cut pulse across chapter seams
-  let bridge = 0;
-  for (const seam of SEAMS) {
-    const d = Math.abs(p - seam);
-    if (d < 0.02) {
-      const v = Math.cos((d / 0.02) * (Math.PI * 0.5));
-      if (v > bridge) bridge = v;
-    }
-  }
-
   return (
     <div className="relative h-full w-full overflow-hidden bg-[#040406]">
       {/* Native 24 FPS 1080p Cycles OPTIX sequence with 12-frame LRU cap (~99.5 MB) */}
@@ -151,18 +133,6 @@ export function AboutMindChapter({
           targetFps={targetFps}
         />
       </div>
-
-      {/* Signature Vermilion "I" Vertical Match-Cut Bridge */}
-      {bridge > 0.02 && (
-        <div
-          className="pointer-events-none absolute inset-y-0 left-1/2 z-[12] w-[3px] -translate-x-1/2 bg-[#ff3b1d]"
-          style={{
-            opacity: bridge * 0.85,
-            boxShadow: "0 0 28px rgba(255,59,29,0.85)",
-            transform: `translate3d(-50%, 0, 0) scaleY(${0.35 + bridge * 0.7})`,
-          }}
-        />
-      )}
 
       {/* Subtle directional readability scrims */}
       <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[10] h-72 bg-gradient-to-t from-black via-black/75 to-transparent" />
