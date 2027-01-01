@@ -6,6 +6,7 @@ import {
   estimateImageDecodedBytes,
   registerAnimationSlot,
 } from "@/lib/frameBudget";
+import { recordCacheHit, recordCacheMiss, recordRenderedFrame } from "@/lib/perfMetrics";
 
 interface TransitionBridgeOverlayProps {
   /** Versioned base folder inside /public, e.g. "/bridges/parityx-loantrack-v3" */
@@ -69,7 +70,7 @@ export function TransitionBridgeOverlay({
     if (!preload) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const ctx = canvas.getContext("2d");
+    const ctx = canvas.getContext("2d", { alpha: false });
     if (!ctx) return;
 
     let cancelled = false;
@@ -218,6 +219,9 @@ export function TransitionBridgeOverlay({
         }
       }
       if (img && drawn !== lastDrawnIdx) {
+        if (drawn === target) recordCacheHit();
+        else recordCacheMiss();
+        const workStart = performance.now();
         const cw = canvas.clientWidth || window.innerWidth;
         const ch = canvas.clientHeight || window.innerHeight;
         const iw = img.naturalWidth || 1920;
@@ -229,6 +233,7 @@ export function TransitionBridgeOverlay({
         ctx.fillStyle = "#050507";
         ctx.fillRect(0, 0, cw, ch);
         ctx.drawImage(img, (cw - dw) * 0.5, (ch - dh) * 0.5, dw, dh);
+        recordRenderedFrame(performance.now() - workStart, nowMs);
         lastDrawnIdx = drawn;
       }
     };

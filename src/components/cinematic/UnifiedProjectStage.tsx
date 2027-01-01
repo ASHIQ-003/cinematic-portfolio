@@ -7,6 +7,7 @@ import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.j
 
 import { GPU_BUDGETS, type GpuBudget } from "@/lib/performanceProfile";
 import { AdaptiveQualityController } from "@/lib/adaptiveQuality";
+import { recordRenderedFrame } from "@/lib/perfMetrics";
 
 export interface UnifiedStageProps {
   /** 0.0 -> 1.0 local progress across all 7 projects (0..1/7 QueueFree, 1/7..2/7 ParityX, ... 6/7..1 OrganBridge) */
@@ -1095,7 +1096,7 @@ export function UnifiedProjectStage({
       const minIntervalMs = gpuRef.current.tier === "high" ? 0 : 1000 / 30;
       if (minIntervalMs > 0 && nowMs - lastRenderMs < minIntervalMs - 1) return;
       lastRenderMs = nowMs;
-      qualityController.sampleFrame(nowMs);
+      const workStartMs = performance.now();
       // Dynamically adjust particle draw count without rebuilding geometry
       airGeo.setDrawRange(0, Math.round(airCount * gpuRef.current.particleScale));
 
@@ -1726,6 +1727,9 @@ export function UnifiedProjectStage({
       camera.lookAt(camCurrLook);
 
       renderer.render(scene, camera);
+      const workMs = performance.now() - workStartMs;
+      qualityController.sampleWorkDuration(workMs, nowMs);
+      recordRenderedFrame(workMs, nowMs);
     };
 
     // Synchronous pre-warm render for both scenes so zero shader compilation stalls happen mid-scroll

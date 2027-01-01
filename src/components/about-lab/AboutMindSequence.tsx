@@ -6,6 +6,7 @@ import {
   estimateImageDecodedBytes,
   registerAnimationSlot,
 } from "@/lib/frameBudget";
+import { recordCacheHit, recordCacheMiss, recordRenderedFrame } from "@/lib/perfMetrics";
 
 interface AboutMindSequenceProps {
   /** 0.0 -> 1.0 deterministic scroll progress across the native 24 FPS Cycles frames */
@@ -240,12 +241,16 @@ export function AboutMindSequence({
       if (!best) return;
 
       if (best.idx !== lastDrawnIdx) {
+        if (best.idx === targetIdx) recordCacheHit();
+        else recordCacheMiss();
+        const workStart = performance.now();
         const cw = canvas.clientWidth || window.innerWidth;
         const ch = canvas.clientHeight || window.innerHeight;
         ctx.globalAlpha = 1;
         ctx.fillStyle = "#040406";
         ctx.fillRect(0, 0, cw, ch);
         drawCover(best.img, cw, ch);
+        recordRenderedFrame(performance.now() - workStart, nowMs);
         lastDrawnIdx = best.idx;
       }
 

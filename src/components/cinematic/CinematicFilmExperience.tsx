@@ -330,14 +330,31 @@ export function CinematicFilmExperience() {
       }
     };
 
+    // Coalesce high-frequency scroll events (Lenis + native 120 Hz touch) to at most 1 React re-render per frame
+    let scrollRafPending = false;
+    let lastCommittedP = -1;
+    let latestP = 0;
+
+    const commitProgress = () => {
+      scrollRafPending = false;
+      if (Math.abs(latestP - lastCommittedP) > 0.0001) {
+        lastCommittedP = latestP;
+        setProgress(latestP);
+      }
+    };
+
     const onScroll = () => {
       // Ignore native scroll events fired by our float64 autoplay loop so Lenis/rounding never overwrites accumulator
       if (isAutoScrollingRef.current) return;
       const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
       const p = clamp01(window.scrollY / maxScroll);
+      latestP = p;
       autoProgressRef.current = p;
-      setProgress(p);
       applyWorldState(p);
+      if (!scrollRafPending) {
+        scrollRafPending = true;
+        requestAnimationFrame(commitProgress);
+      }
     };
 
     lenis.on("scroll", onScroll);
