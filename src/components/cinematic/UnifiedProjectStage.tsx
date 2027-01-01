@@ -783,6 +783,7 @@ export function UnifiedProjectStage({ stageProgress, active }: UnifiedStageProps
         for (let x = 8; x < 512; x += 22) rctx.fillRect(x, hy - 1, 11, 2);
       }
       const roadTex = new THREE.CanvasTexture(roadCv);
+      roadTex.colorSpace = THREE.SRGBColorSpace;
       const plinth = h.refs.CITY_Plinth as THREE.Mesh | undefined;
       if (plinth && plinth.isMesh) {
         plinth.material = new THREE.MeshStandardMaterial({
@@ -815,6 +816,7 @@ export function UnifiedProjectStage({ stageProgress, active }: UnifiedStageProps
         }
       }
       const winTex = new THREE.CanvasTexture(winCv);
+      winTex.colorSpace = THREE.SRGBColorSpace;
       const winMat = new THREE.MeshStandardMaterial({
         map: winTex,
         emissiveMap: winTex,
@@ -951,9 +953,10 @@ export function UnifiedProjectStage({ stageProgress, active }: UnifiedStageProps
           STAGE_ExhaustCone: { explodeZ: -2.28, spinSpeed: 0.0 },
         };
 
-        // Note: glTF exports Blender Z-up as Three.js Y-up, so the engine axial axis maps cleanly along local +Y (nose) -> -Y (exhaust),
-        // with the open cutaway facing local +Z. Rotate +90° around Z so nose points LEFT (-X), exhaust points RIGHT (+X), cutaway faces camera (+Z).
+        // Use ZYX Euler order so (0, +PI/2, +PI/2) faces the frontal intake straight toward +Z (matching
+        // LoanTrack->Turbofan v2 Frame 89), and (0, 0, +PI/2) shows the classic side-facing cutaway.
         const wrapper = new THREE.Group();
+        wrapper.rotation.order = "ZYX";
         wrapper.rotation.set(0, 0, Math.PI * 0.5);
         wrapper.add(model);
 
@@ -1092,6 +1095,7 @@ export function UnifiedProjectStage({ stageProgress, active }: UnifiedStageProps
       if (blTurboRoot) {
         blTurboRoot.visible = false;
         blTurboRoot.position.set(0, 0, 0);
+        blTurboRoot.rotation.set(0, 0, Math.PI * 0.5);
         blTurboRoot.scale.set(1, 1, 1);
       }
       if (blReadLips) {
@@ -1164,13 +1168,14 @@ export function UnifiedProjectStage({ stageProgress, active }: UnifiedStageProps
         camera.fov = 34;
         camera.updateProjectionMatrix();
       } else if (inLoanToTurbo && blLoanTrack && blTurboRoot) {
-        // Hold exact calibrated camera & FOV behind the LoanTrack->TurbofanGuard v1 Blender bridge
+        // Hold exact calibrated frontal intake camera, orientation & FOV behind LoanTrack->Turbofan v2 Frame 89
         if (idxF < 3.0) {
           blLoanTrack.root.visible = true;
           camGoalPos.set(0, 3.2, 5.1);
           camGoalLook.set(0, 0.28, 0);
         } else {
           blTurboRoot.visible = true;
+          blTurboRoot.rotation.set(0, Math.PI * 0.5, Math.PI * 0.5);
           camGoalPos.set(0, 0.35, 5.8);
           camGoalLook.set(0, 0, 0.5);
         }
@@ -1180,15 +1185,25 @@ export function UnifiedProjectStage({ stageProgress, active }: UnifiedStageProps
         camera.fov = 34;
         camera.updateProjectionMatrix();
       } else if (inFoodToOrgan && blFoodBiz && blOrganBridge) {
-        // Hold exact calibrated camera & FOV behind the FoodBiz->OrganBridge v1 Blender bridge
+        // Hold exact calibrated low-angle ambulance tracking shot behind FoodBiz->OrganBridge v2 Frame 89
         if (idxF < 6.0) {
           blFoodBiz.root.visible = true;
           camGoalPos.set(2.2, 4.4, 6.8);
           camGoalLook.set(0, 1.4, 0);
         } else {
           blOrganBridge.root.visible = true;
-          camGoalPos.set(-3.6, 3.4, 5.8);
-          camGoalLook.set(0, 0.35, 0);
+          const pt89 = organRouteCurve.getPointAt(0.62);
+          const tan89 = organRouteCurve.getTangentAt(0.62);
+          if (blOrganHeroAmb) {
+            blOrganHeroAmb.position.copy(pt89);
+            blOrganHeroAmb.rotation.y = Math.atan2(-tan89.z, tan89.x);
+          }
+          camGoalPos.set(
+            pt89.x - tan89.x * 2.15,
+            pt89.y + 1.05,
+            pt89.z - tan89.z * 2.15 + 0.95
+          );
+          camGoalLook.set(pt89.x + 0.35, pt89.y + 0.18, pt89.z - 0.1);
         }
         targetFov = 34;
         camera.position.copy(camGoalPos);
@@ -1423,6 +1438,10 @@ export function UnifiedProjectStage({ stageProgress, active }: UnifiedStageProps
           cAttr.needsUpdate = true;
           airflowPts.visible = cp > 0.32;
 
+          // Smoothly rotate from frontal intake (matches LoanTrack->Turbofan v2 Frame 89) -> side-facing cutaway
+          const turnToSide = smoothstepFloat(0.12, 0.38, cp);
+          blTurboRoot.rotation.set(0, lerp(Math.PI * 0.5, 0, turnToSide), Math.PI * 0.5);
+
           // Larger hero scale assembled; pulls back smoothly at peak explosion so exhaust tip never clips
           const baseDist = (blTurboRadius / Math.sin(minFov / 2)) * 0.86;
           const closeIn = Math.sin(smoothstepFloat(0.16, 0.84, cp) * Math.PI) * 0.10;
@@ -1579,50 +1598,55 @@ export function UnifiedProjectStage({ stageProgress, active }: UnifiedStageProps
           lerp(outLookZ, 0, bridgeEntry)
         );
       } else if (chapIdx === 6 && blOrganBridge) {
-        // 07 · ORGANBRIDGE (Dynamic ambulance chase camera released seamlessly from FoodBiz->OrganBridge v2 Frame 89)
+        // 07 · ORGANBRIDGE (Low-angle ambulance tracking shot continuing EXACTLY from FoodBiz->OrganBridge v2 Frame 89)
         blOrganBridge.root.visible = true;
         const amb = blOrganHeroAmb || blOrganBridge.refs.AMBULANCE_Unit;
         const baseDist = (blOrganBridge.radius / Math.sin(minFov / 2)) * 0.90;
-        const bridgeExit = smoothstepFloat(0.12, 0.38, lp);
+        const bridgeExit = smoothstepFloat(0.12, 0.42, lp);
         if (amb) {
-          const u = clamp01(lp * 0.46 + 0.16);
+          const u = clamp01(0.62 + lp * 0.30);
           const pt = organRouteCurve.getPointAt(u);
           const tan = organRouteCurve.getTangentAt(u);
           amb.position.copy(pt);
-          amb.rotation.y = Math.atan2(tan.x, tan.z) - Math.PI * 0.5;
+          amb.rotation.y = Math.atan2(-tan.z, tan.x);
           accentLight.position.set(pt.x, pt.y + 0.78, pt.z);
-          const chase = smoothstepFloat(0.18, 0.78, lp);
-          const chasePos = pt.clone().addScaledVector(tan, -baseDist * lerp(0.55, 0.42, chase));
-          const rawPosX = lerp(blOrganBridge.center.x - baseDist * 0.45, chasePos.x, chase);
-          const rawPosY = blOrganBridge.center.y + lerp(baseDist * 0.62, baseDist * 0.34, chase);
-          const rawPosZ = lerp(blOrganBridge.center.z + baseDist * 0.72, chasePos.z, chase);
-          const rawLookX = lerp(blOrganBridge.center.x, pt.x, chase);
-          const rawLookY = blOrganBridge.center.y + 0.22;
-          const rawLookZ = lerp(blOrganBridge.center.z, pt.z, chase);
+          // Match exact Blender Frame 89 low-angle hero tracking camera at seam, then gently lift for city view
+          const pt89 = organRouteCurve.getPointAt(0.62);
+          const tan89 = organRouteCurve.getTangentAt(0.62);
+          const entryPosX = pt89.x - tan89.x * 2.15;
+          const entryPosY = pt89.y + 1.05;
+          const entryPosZ = pt89.z - tan89.z * 2.15 + 0.95;
+          const entryLookX = pt89.x + 0.35;
+          const entryLookY = pt89.y + 0.18;
+          const entryLookZ = pt89.z - 0.1;
+
+          const liftOut = smoothstepFloat(0.28, 0.85, lp);
+          const rawPosX = lerp(pt.x - tan.x * 2.2, blOrganBridge.center.x - baseDist * 0.35, liftOut);
+          const rawPosY = lerp(pt.y + 1.15, blOrganBridge.center.y + baseDist * 0.48, liftOut);
+          const rawPosZ = lerp(pt.z - tan.z * 2.2 + 0.95, blOrganBridge.center.z + baseDist * 0.65, liftOut);
+          const rawLookX = lerp(pt.x + 0.25, blOrganBridge.center.x, liftOut);
+          const rawLookY = lerp(pt.y + 0.18, blOrganBridge.center.y + 0.22, liftOut);
+          const rawLookZ = lerp(pt.z, blOrganBridge.center.z, liftOut);
           camGoalPos.set(
-            lerp(-3.6, rawPosX, bridgeExit),
-            lerp(3.4, rawPosY, bridgeExit),
-            lerp(5.8, rawPosZ, bridgeExit)
+            lerp(entryPosX, rawPosX, bridgeExit),
+            lerp(entryPosY, rawPosY, bridgeExit),
+            lerp(entryPosZ, rawPosZ, bridgeExit)
           );
           camGoalLook.set(
-            lerp(0, rawLookX, bridgeExit),
-            lerp(0.35, rawLookY, bridgeExit),
-            lerp(0, rawLookZ, bridgeExit)
+            lerp(entryLookX, rawLookX, bridgeExit),
+            lerp(entryLookY, rawLookY, bridgeExit),
+            lerp(entryLookZ, rawLookZ, bridgeExit)
           );
         } else {
           accentLight.position.set(0.0, 1.5, 0.0);
           const angle = lerp(-0.56, 0.56, lp);
           const dist = baseDist * lerp(0.98, 0.80, Math.sin(lp * Math.PI));
           camGoalPos.set(
-            lerp(-3.6, blOrganBridge.center.x + Math.sin(angle) * dist * 0.76, bridgeExit),
-            lerp(3.4, blOrganBridge.center.y + lerp(0.58, 0.44, lp) * dist, bridgeExit),
-            lerp(5.8, blOrganBridge.center.z + Math.cos(angle) * dist * 0.76, bridgeExit)
+            blOrganBridge.center.x + Math.sin(angle) * dist * 0.76,
+            blOrganBridge.center.y + lerp(0.58, 0.44, lp) * dist,
+            blOrganBridge.center.z + Math.cos(angle) * dist * 0.76
           );
-          camGoalLook.set(
-            lerp(0, blOrganBridge.center.x, bridgeExit),
-            lerp(0.35, blOrganBridge.center.y + 0.22, bridgeExit),
-            lerp(0, blOrganBridge.center.z, bridgeExit)
-          );
+          camGoalLook.set(blOrganBridge.center.x, blOrganBridge.center.y + 0.22, blOrganBridge.center.z);
         }
       }
 
