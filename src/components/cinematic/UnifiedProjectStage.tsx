@@ -710,7 +710,34 @@ export function UnifiedProjectStage({ stageProgress, active }: UnifiedStageProps
         h.root.add(new THREE.Line(bg, brMat));
       });
     });
-    loadGlbAsset("/models/foodbiz_kitchen.glb", undefined, (h) => { blFoodBiz = h; });
+    const blFoodPanels: { mesh: THREE.Mesh; baseY: number }[] = [];
+    loadGlbAsset("/models/foodbiz_kitchen.glb", undefined, (h) => {
+      blFoodBiz = h;
+      // Hide legacy blocky NODE_* boxes so live WebGL displays the exact same BASIC / STATE / CENTRAL glass panels
+      ["NODE_Basic", "NODE_State", "NODE_Central"].forEach((nm) => {
+        if (h.refs[nm]) h.refs[nm].visible = false;
+      });
+      const texLoader = new THREE.TextureLoader();
+      const specs = [
+        { key: "basic", x: -1.85, y: 2.95, z: 0.25 },
+        { key: "state", x: 0.0, y: 3.25, z: 0.25 },
+        { key: "central", x: 1.85, y: 3.55, z: 0.25 },
+      ];
+      specs.forEach((sp) => {
+        const tex = texLoader.load(`/images/foodbiz/panel_${sp.key}.png`);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        const mat = new THREE.MeshBasicMaterial({
+          map: tex,
+          transparent: true,
+          opacity: 0.98,
+          side: THREE.DoubleSide,
+        });
+        const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.18, 0.48), mat);
+        mesh.position.set(sp.x, sp.y, sp.z);
+        h.root.add(mesh);
+        blFoodPanels.push({ mesh, baseY: sp.y });
+      });
+    });
     let blOrganHeroAmb: THREE.Object3D | null = null;
     loadGlbAsset("/models/organbridge_city.glb", undefined, (h) => {
       blOrganBridge = h;
@@ -792,9 +819,9 @@ export function UnifiedProjectStage({ stageProgress, active }: UnifiedStageProps
         map: winTex,
         emissiveMap: winTex,
         emissive: new THREE.Color(0xffffff),
-        emissiveIntensity: 0.65,
-        roughness: 0.45,
-        metalness: 0.15,
+        emissiveIntensity: 0.92,
+        roughness: 0.40,
+        metalness: 0.22,
       });
       Object.entries(h.refs).forEach(([name, obj]) => {
         if (name.startsWith("CITY_Block_") && (obj as THREE.Mesh).isMesh) {
@@ -1009,18 +1036,18 @@ export function UnifiedProjectStage({ stageProgress, active }: UnifiedStageProps
     }[] = [
       // 0: QueueFree — Clinical architectural daylight
       { exp: 1.24, hemi: 0.78, key: 2.35, fill: 1.15, rim: 1.45, accent: 5.5, keyCol: 0xf8fafc, rimCol: 0xbae6fd, accentCol: 0xff5733 },
-      // 1: ParityX — Editorial inspection (fixes white-paper overexposure so body copy is razor-sharp)
-      { exp: 0.96, hemi: 0.42, key: 1.65, fill: 0.65, rim: 1.25, accent: 6.2, keyCol: 0xfff7ed, rimCol: 0x93c5fd, accentCol: 0xff3b1d },
-      // 2: LoanTrack — High-contrast forensic scanner
-      { exp: 1.12, hemi: 0.46, key: 2.05, fill: 0.85, rim: 2.15, accent: 8.5, keyCol: 0xf1f5f9, rimCol: 0x38bdf8, accentCol: 0xff3b1d },
+      // 1: ParityX — Editorial inspection matched to Blender bridge luminance
+      { exp: 1.02, hemi: 0.48, key: 1.85, fill: 0.78, rim: 1.45, accent: 6.2, keyCol: 0xfff7ed, rimCol: 0x93c5fd, accentCol: 0xff3b1d },
+      // 2: LoanTrack — High-contrast forensic scanner matched to ParityX->LoanTrack v4
+      { exp: 1.06, hemi: 0.50, key: 2.00, fill: 0.88, rim: 2.15, accent: 8.2, keyCol: 0xf1f5f9, rimCol: 0x38bdf8, accentCol: 0xff3b1d },
       // 3: TurbofanGuard — Aerospace metallic studio
       { exp: 1.44, hemi: 0.72, key: 3.35, fill: 1.40, rim: 2.75, accent: 9.0, keyCol: 0xffffff, rimCol: 0x93c5fd, accentCol: 0xff3b1d },
-      // 4: ReadLips — Dark graphite film-noir sculpture (restores dark matte graphite contrast)
-      { exp: 0.88, hemi: 0.24, key: 1.25, fill: 0.35, rim: 2.20, accent: 8.8, keyCol: 0xe2e8f0, rimCol: 0x60a5fa, accentCol: 0xff3b1d },
-      // 5: FoodBiz AI — Warm culinary bistro + cool regulatory uplight
-      { exp: 1.18, hemi: 0.56, key: 2.30, fill: 0.95, rim: 1.75, accent: 6.8, keyCol: 0xffedd5, rimCol: 0x93c5fd, accentCol: 0xff6b35 },
-      // 6: OrganBridge — Nocturnal urban helicopter sweep
-      { exp: 1.16, hemi: 0.40, key: 1.95, fill: 0.72, rim: 2.35, accent: 9.5, keyCol: 0xe0f2fe, rimCol: 0x38bdf8, accentCol: 0xff3b1d },
+      // 4: ReadLips — Dark graphite sculpture with crisp optical cyan/vermilion rim matching v2 bridge
+      { exp: 1.06, hemi: 0.36, key: 1.85, fill: 0.65, rim: 2.65, accent: 8.8, keyCol: 0xf0f4f8, rimCol: 0x52c7f7, accentCol: 0xff3b1d },
+      // 5: FoodBiz AI — Warm culinary bistro + cool regulatory panel uplight
+      { exp: 1.24, hemi: 0.62, key: 2.45, fill: 1.05, rim: 1.95, accent: 7.0, keyCol: 0xffedd5, rimCol: 0x93c5fd, accentCol: 0xff6b35 },
+      // 6: OrganBridge — Nocturnal urban helicopter sweep matching v2 Blender bridge
+      { exp: 1.28, hemi: 0.48, key: 2.15, fill: 0.84, rim: 2.85, accent: 9.8, keyCol: 0xe0f2fe, rimCol: 0x38bdf8, accentCol: 0xff3b1d },
     ];
     const tmpKeyCol = new THREE.Color();
     const tmpRimCol = new THREE.Color();
@@ -1293,20 +1320,27 @@ export function UnifiedProjectStage({ stageProgress, active }: UnifiedStageProps
         const zoom = smoothstepFloat(0.28, 0.76, lp);
         const dist = lerp(baseDist * 0.98, baseDist * 0.58, zoom);
         const cx = lerp(blParityX.center.x, blParityX.center.x + 1.02, zoom);
-        // Smoothly lock into exact Blender bridge Frame 0 pose over lp ∈ [0.64, 0.88] (zero entry jump)
+        // Smoothly release from QueueFree->ParityX Frame 89 (0, 3.45, 4.8) & lock into ParityX->LoanTrack Frame 0
+        const bridgeExit = smoothstepFloat(0.12, 0.36, lp);
         const bridgeEntry = smoothstepFloat(0.64, 0.88, lp);
         const rawPosX = cx + Math.sin(lerp(-0.18, 0.12, lp)) * dist * 0.28;
         const rawPosY = blParityX.center.y + lerp(0.74, 0.64, zoom) * dist;
         const rawPosZ = blParityX.center.z + lerp(0.66, 0.58, zoom) * dist;
+        const outPosX = lerp(0, rawPosX, bridgeExit);
+        const outPosY = lerp(3.45, rawPosY, bridgeExit);
+        const outPosZ = lerp(4.8, rawPosZ, bridgeExit);
+        const outLookX = lerp(0, cx, bridgeExit);
+        const outLookY = lerp(0.22, blParityX.center.y + 0.14, bridgeExit);
+        const outLookZ = lerp(0, blParityX.center.z - zoom * 0.16, bridgeExit);
         camGoalPos.set(
-          lerp(rawPosX, 0, bridgeEntry),
-          lerp(rawPosY, 3.45, bridgeEntry),
-          lerp(rawPosZ, 4.8, bridgeEntry)
+          lerp(outPosX, 0, bridgeEntry),
+          lerp(outPosY, 3.45, bridgeEntry),
+          lerp(outPosZ, 4.8, bridgeEntry)
         );
         camGoalLook.set(
-          lerp(cx, 0, bridgeEntry),
-          lerp(blParityX.center.y + 0.14, 0.22, bridgeEntry),
-          lerp(blParityX.center.z - zoom * 0.16, 0, bridgeEntry)
+          lerp(outLookX, 0, bridgeEntry),
+          lerp(outLookY, 0.22, bridgeEntry),
+          lerp(outLookZ, 0, bridgeEntry)
         );
       } else if (chapIdx === 2 && blLoanTrack) {
         // 03 · LOANTRACK (Scroll-coupled optical flatbed scan sweep + sequential OCR layer lift — fully reversible!)
@@ -1347,7 +1381,8 @@ export function UnifiedProjectStage({ stageProgress, active }: UnifiedStageProps
 
         // 6-Beat TurbofanGuard Choreography (0..1 across chapter):
         const cp = clamp01(idxF - 3);
-        const explodeCurve = smoothstepFloat(0.26, 0.48, cp) * (1 - smoothstepFloat(0.74, 0.90, cp));
+        // Delay axial explosion until after intake handoff completes so the engine opens naturally
+        const explodeCurve = smoothstepFloat(0.30, 0.52, cp) * (1 - smoothstepFloat(0.74, 0.88, cp));
         const degradePulse = smoothstepFloat(0.58, 0.74, cp) * (1 - smoothstepFloat(0.84, 0.96, cp));
 
         if (blTurboRoot) {
@@ -1393,20 +1428,27 @@ export function UnifiedProjectStage({ stageProgress, active }: UnifiedStageProps
           const closeIn = Math.sin(smoothstepFloat(0.16, 0.84, cp) * Math.PI) * 0.10;
           const angle = lerp(0.38, 1.08, cp) + Math.sin(t * 0.32) * 0.03;
           const dist = baseDist * (1.0 - closeIn + explodeCurve * 0.34);
-          // Smoothly lock into exact Turbofan->ReadLips v1 bridge Frame 0 pose over cp ∈ [0.68, 0.88]
+          // Smoothly release from LoanTrack->Turbofan intake Frame 89 & lock into Turbofan->ReadLips Frame 0
+          const bridgeExit = smoothstepFloat(0.12, 0.34, cp);
           const bridgeEntry = smoothstepFloat(0.68, 0.88, cp);
           const rawPosX = blTurboCenter.x + Math.sin(angle) * dist;
           const rawPosY = blTurboCenter.y + lerp(0.22, 0.12, cp) * dist;
           const rawPosZ = blTurboCenter.z + Math.cos(angle) * dist;
+          const outPosX = lerp(0, rawPosX, bridgeExit);
+          const outPosY = lerp(0.35, rawPosY, bridgeExit);
+          const outPosZ = lerp(5.8, rawPosZ, bridgeExit);
+          const outLookX = lerp(0, blTurboCenter.x, bridgeExit);
+          const outLookY = lerp(0, blTurboCenter.y, bridgeExit);
+          const outLookZ = lerp(0.5, blTurboCenter.z, bridgeExit);
           camGoalPos.set(
-            lerp(rawPosX, 0, bridgeEntry),
-            lerp(rawPosY, 0.35, bridgeEntry),
-            lerp(rawPosZ, 5.8, bridgeEntry)
+            lerp(outPosX, 0, bridgeEntry),
+            lerp(outPosY, 0.35, bridgeEntry),
+            lerp(outPosZ, 5.8, bridgeEntry)
           );
           camGoalLook.set(
-            lerp(blTurboCenter.x, 0, bridgeEntry),
-            lerp(blTurboCenter.y, 0, bridgeEntry),
-            lerp(blTurboCenter.z, 0.5, bridgeEntry)
+            lerp(outLookX, 0, bridgeEntry),
+            lerp(outLookY, 0, bridgeEntry),
+            lerp(outLookZ, 0.5, bridgeEntry)
           );
         } else {
           engineGroup.visible = true;
@@ -1498,37 +1540,50 @@ export function UnifiedProjectStage({ stageProgress, active }: UnifiedStageProps
           lerp(0.15, blReadLips.center.z + 0.28, bridgeExit)
         );
       } else if (chapIdx === 5 && blFoodBiz) {
-        // 06 · FOODBIZ AI (Sequential FSSAI tier elevation with elastic settle + warm-to-cyan decision light shift)
+        // 06 · FOODBIZ AI (Preserves exact BASIC / STATE / CENTRAL glass panels + 1:1 entry/exit camera locks)
         blFoodBiz.root.visible = true;
         const decideShift = smoothstepFloat(0.28, 0.78, lp);
         accentLight.position.set(lerp(-1.1, 1.1, decideShift), 2.1, 0.85);
         accentLight.color.lerp(tmpAccCol.setHex(decideShift > 0.5 ? 0x38bdf8 : 0xff8c42), 0.12);
-        const easeOutBackNode = (x: number) => {
-          const c = 1.65;
-          return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2);
-        };
-        ["NODE_Basic", "NODE_State", "NODE_Central"].forEach((nm, i) => {
-          const nd = blFoodBiz?.refs[nm];
-          if (nd && blFoodBiz?.basePos[nm]) {
-            const tierLift = easeOutBackNode(clamp01((lp - (0.10 + i * 0.16)) / 0.24));
-            nd.position.y = blFoodBiz.basePos[nm].y + tierLift * (0.28 + i * 0.12) + Math.sin(t * 2.0 + i * 1.1) * 0.03;
-            nd.scale.setScalar(0.88 + tierLift * 0.18);
-          }
+        // Subtle living hover on the high-res textured glass panels (pinned at exact seam heights at entry/exit)
+        const hoverEnv = Math.sin(lp * Math.PI);
+        blFoodPanels.forEach((fp, i) => {
+          fp.mesh.position.y = fp.baseY + Math.sin(t * 1.8 + i * 1.1) * 0.03 * hoverEnv;
         });
         const baseDist = (blFoodBiz.radius / Math.sin(minFov / 2)) * 0.94;
         const angle = lerp(0.58, -0.32, lp);
         const dist = baseDist * lerp(0.98, 0.82, Math.sin(lp * Math.PI));
+        const rawPosX = blFoodBiz.center.x + Math.sin(angle) * dist * 0.72;
+        const rawPosY = blFoodBiz.center.y + lerp(0.64, 0.56, lp) * dist;
+        const rawPosZ = blFoodBiz.center.z + Math.cos(angle) * dist * 0.76;
+        const rawLookX = blFoodBiz.center.x;
+        const rawLookY = blFoodBiz.center.y + 0.18;
+        const rawLookZ = blFoodBiz.center.z - 0.15;
+        // Seamless release from ReadLips->FoodBiz v2 Frame 89 (0.8, 4.0, 6.4) & lock into FoodBiz->OrganBridge v2 Frame 0 (2.2, 4.4, 6.8)
+        const bridgeExit = smoothstepFloat(0.12, 0.36, lp);
+        const bridgeEntry = smoothstepFloat(0.64, 0.88, lp);
+        const outPosX = lerp(0.8, rawPosX, bridgeExit);
+        const outPosY = lerp(4.0, rawPosY, bridgeExit);
+        const outPosZ = lerp(6.4, rawPosZ, bridgeExit);
+        const outLookX = lerp(0, rawLookX, bridgeExit);
+        const outLookY = lerp(1.8, rawLookY, bridgeExit);
+        const outLookZ = lerp(0.1, rawLookZ, bridgeExit);
         camGoalPos.set(
-          blFoodBiz.center.x + Math.sin(angle) * dist * 0.72,
-          blFoodBiz.center.y + lerp(0.64, 0.56, lp) * dist,
-          blFoodBiz.center.z + Math.cos(angle) * dist * 0.76
+          lerp(outPosX, 2.2, bridgeEntry),
+          lerp(outPosY, 4.4, bridgeEntry),
+          lerp(outPosZ, 6.8, bridgeEntry)
         );
-        camGoalLook.set(blFoodBiz.center.x, blFoodBiz.center.y + 0.18, blFoodBiz.center.z - 0.15);
+        camGoalLook.set(
+          lerp(outLookX, 0, bridgeEntry),
+          lerp(outLookY, 1.4, bridgeEntry),
+          lerp(outLookZ, 0, bridgeEntry)
+        );
       } else if (chapIdx === 6 && blOrganBridge) {
-        // 07 · ORGANBRIDGE (Dynamic ambulance chase camera following the scroll-coupled corridor route)
+        // 07 · ORGANBRIDGE (Dynamic ambulance chase camera released seamlessly from FoodBiz->OrganBridge v2 Frame 89)
         blOrganBridge.root.visible = true;
         const amb = blOrganHeroAmb || blOrganBridge.refs.AMBULANCE_Unit;
         const baseDist = (blOrganBridge.radius / Math.sin(minFov / 2)) * 0.90;
+        const bridgeExit = smoothstepFloat(0.12, 0.38, lp);
         if (amb) {
           const u = clamp01(lp * 0.46 + 0.16);
           const pt = organRouteCurve.getPointAt(u);
@@ -1536,29 +1591,38 @@ export function UnifiedProjectStage({ stageProgress, active }: UnifiedStageProps
           amb.position.copy(pt);
           amb.rotation.y = Math.atan2(tan.x, tan.z) - Math.PI * 0.5;
           accentLight.position.set(pt.x, pt.y + 0.78, pt.z);
-          // Camera swoops down from urban overview into motivated behind-and-above chase shot
           const chase = smoothstepFloat(0.18, 0.78, lp);
           const chasePos = pt.clone().addScaledVector(tan, -baseDist * lerp(0.55, 0.42, chase));
+          const rawPosX = lerp(blOrganBridge.center.x - baseDist * 0.45, chasePos.x, chase);
+          const rawPosY = blOrganBridge.center.y + lerp(baseDist * 0.62, baseDist * 0.34, chase);
+          const rawPosZ = lerp(blOrganBridge.center.z + baseDist * 0.72, chasePos.z, chase);
+          const rawLookX = lerp(blOrganBridge.center.x, pt.x, chase);
+          const rawLookY = blOrganBridge.center.y + 0.22;
+          const rawLookZ = lerp(blOrganBridge.center.z, pt.z, chase);
           camGoalPos.set(
-            lerp(blOrganBridge.center.x - baseDist * 0.45, chasePos.x, chase),
-            blOrganBridge.center.y + lerp(baseDist * 0.62, baseDist * 0.34, chase),
-            lerp(blOrganBridge.center.z + baseDist * 0.72, chasePos.z, chase)
+            lerp(-3.6, rawPosX, bridgeExit),
+            lerp(3.4, rawPosY, bridgeExit),
+            lerp(5.8, rawPosZ, bridgeExit)
           );
           camGoalLook.set(
-            lerp(blOrganBridge.center.x, pt.x, chase),
-            blOrganBridge.center.y + 0.22,
-            lerp(blOrganBridge.center.z, pt.z, chase)
+            lerp(0, rawLookX, bridgeExit),
+            lerp(0.35, rawLookY, bridgeExit),
+            lerp(0, rawLookZ, bridgeExit)
           );
         } else {
           accentLight.position.set(0.0, 1.5, 0.0);
           const angle = lerp(-0.56, 0.56, lp);
           const dist = baseDist * lerp(0.98, 0.80, Math.sin(lp * Math.PI));
           camGoalPos.set(
-            blOrganBridge.center.x + Math.sin(angle) * dist * 0.76,
-            blOrganBridge.center.y + lerp(0.58, 0.44, lp) * dist,
-            blOrganBridge.center.z + Math.cos(angle) * dist * 0.76
+            lerp(-3.6, blOrganBridge.center.x + Math.sin(angle) * dist * 0.76, bridgeExit),
+            lerp(3.4, blOrganBridge.center.y + lerp(0.58, 0.44, lp) * dist, bridgeExit),
+            lerp(5.8, blOrganBridge.center.z + Math.cos(angle) * dist * 0.76, bridgeExit)
           );
-          camGoalLook.set(blOrganBridge.center.x, blOrganBridge.center.y + 0.22, blOrganBridge.center.z);
+          camGoalLook.set(
+            lerp(0, blOrganBridge.center.x, bridgeExit),
+            lerp(0.35, blOrganBridge.center.y + 0.22, bridgeExit),
+            lerp(0, blOrganBridge.center.z, bridgeExit)
+          );
         }
       }
 
