@@ -107,6 +107,8 @@ interface AboutMindChapterProps {
   basePath?: string;
   /** Optional adaptive decoded bitmap cache cap */
   maxCache?: number;
+  /** Unified global byte budget shared across About Me + all 6 transition bridges */
+  maxDecodedBytes?: number;
 }
 
 export function AboutMindChapter({
@@ -114,6 +116,7 @@ export function AboutMindChapter({
   preloadActive,
   basePath = "/about-seq",
   maxCache = MAX_CACHE,
+  maxDecodedBytes = 240 * 1024 * 1024,
 }: AboutMindChapterProps) {
   const p = clamp01(localProgress);
 
@@ -137,6 +140,7 @@ export function AboutMindChapter({
           frameCount={TOTAL_FRAMES}
           basePath={basePath}
           maxCache={maxCache}
+          maxDecodedBytes={maxDecodedBytes}
         />
       </div>
 

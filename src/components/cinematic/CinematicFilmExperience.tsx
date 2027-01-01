@@ -36,9 +36,11 @@ import {
   type PlaybackMode,
 } from "@/lib/playbackTimeline";
 import {
-  detectInitialPerformanceProfile,
-  getProfileByTier,
-  type PerformanceProfile,
+  detectInitialBudgets,
+  GPU_BUDGETS,
+  MEMORY_BUDGETS,
+  NETWORK_BUDGETS,
+  type AdaptiveBudgets,
 } from "@/lib/performanceProfile";
 
 const ASHIQ_CHARS = ["A", "S", "H", "I", "Q"];
@@ -85,18 +87,21 @@ export function CinematicFilmExperience() {
   const [copied, setCopied] = useState(false);
   const [caseStudyOpen, setCaseStudyOpen] = useState(false);
   const [modalProjectId, setModalProjectId] = useState<string | null>(null);
-  const [perfProfile, setPerfProfile] = useState<PerformanceProfile>(() =>
-    getProfileByTier("desktop")
-  );
+  const [budgets, setBudgets] = useState<AdaptiveBudgets>(() => ({
+    gpu: GPU_BUDGETS.high,
+    network: NETWORK_BUDGETS.fast,
+    memory: MEMORY_BUDGETS.generous,
+  }));
   const [perfReady, setPerfReady] = useState(false);
 
   useEffect(() => {
-    setPerfProfile(detectInitialPerformanceProfile());
+    setBudgets(detectInitialBudgets());
     setPerfReady(true);
   }, []);
 
-  const bridgeRoot = perfProfile.useMobileAssets ? "/bridges-mobile" : "/bridges";
-  const aboutRoot = perfProfile.useMobileAssets ? "/about-seq-mobile" : "/about-seq";
+  const useMobileAssets = budgets.network.assetTier === "540p";
+  const bridgeRoot = useMobileAssets ? "/bridges-mobile" : "/bridges";
+  const aboutRoot = useMobileAssets ? "/about-seq-mobile" : "/about-seq";
   const wasAutoPlayingRef = useRef(false);
   const archivePausedRef = useRef(false);
   // Independent float64 playback accumulator prevents subpixel scroll rounding stalls at 60/120/144 Hz
@@ -798,7 +803,8 @@ export function CinematicFilmExperience() {
               localProgress={aboutLocalProgress}
               preloadActive={perfReady && aboutPreloadActive}
               basePath={aboutRoot}
-              maxCache={perfProfile.aboutMaxCache}
+              maxCache={budgets.memory.aboutMaxCache}
+              maxDecodedBytes={budgets.memory.maxDecodedBytes}
             />
           </div>
 
@@ -866,7 +872,7 @@ export function CinematicFilmExperience() {
               <UnifiedProjectStage
                 stageProgress={projectStageProgress}
                 active={projectStageOpacity > 0.02}
-                maxPixelRatio={perfProfile.maxPixelRatio}
+                gpuBudget={budgets.gpu}
               />
 
               {/* v1.1 QueueFree -> ParityX v1 Proof (Token Display Rows -> Bilingual Document Rules) */}
@@ -883,9 +889,10 @@ export function CinematicFilmExperience() {
                     progress={bridgeProgress}
                     visible={bridgeVisible}
                     preload={perfReady && bridgePreload}
-                    maxCache={perfProfile.maxCachePerBridge}
-                    globalBudget={perfProfile.globalBridgeBudget}
-                    prefetchOffsets={perfProfile.prefetchOffsets}
+                    maxCache={budgets.memory.maxCachePerBridge}
+                    maxDecodedBytes={budgets.memory.maxDecodedBytes}
+                    maxConcurrentRequests={budgets.network.maxConcurrentRequests}
+                    prefetchOffsets={budgets.network.prefetchOffsets}
                   />
                 );
               })()}
@@ -904,9 +911,10 @@ export function CinematicFilmExperience() {
                     progress={bridgeProgress}
                     visible={bridgeVisible}
                     preload={perfReady && bridgePreload}
-                    maxCache={perfProfile.maxCachePerBridge}
-                    globalBudget={perfProfile.globalBridgeBudget}
-                    prefetchOffsets={perfProfile.prefetchOffsets}
+                    maxCache={budgets.memory.maxCachePerBridge}
+                    maxDecodedBytes={budgets.memory.maxDecodedBytes}
+                    maxConcurrentRequests={budgets.network.maxConcurrentRequests}
+                    prefetchOffsets={budgets.network.prefetchOffsets}
                   />
                 );
               })()}
@@ -925,9 +933,10 @@ export function CinematicFilmExperience() {
                     progress={bridgeProgress}
                     visible={bridgeVisible}
                     preload={perfReady && bridgePreload}
-                    maxCache={perfProfile.maxCachePerBridge}
-                    globalBudget={perfProfile.globalBridgeBudget}
-                    prefetchOffsets={perfProfile.prefetchOffsets}
+                    maxCache={budgets.memory.maxCachePerBridge}
+                    maxDecodedBytes={budgets.memory.maxDecodedBytes}
+                    maxConcurrentRequests={budgets.network.maxConcurrentRequests}
+                    prefetchOffsets={budgets.network.prefetchOffsets}
                   />
                 );
               })()}
@@ -946,9 +955,10 @@ export function CinematicFilmExperience() {
                     progress={bridgeProgress}
                     visible={bridgeVisible}
                     preload={perfReady && bridgePreload}
-                    maxCache={perfProfile.maxCachePerBridge}
-                    globalBudget={perfProfile.globalBridgeBudget}
-                    prefetchOffsets={perfProfile.prefetchOffsets}
+                    maxCache={budgets.memory.maxCachePerBridge}
+                    maxDecodedBytes={budgets.memory.maxDecodedBytes}
+                    maxConcurrentRequests={budgets.network.maxConcurrentRequests}
+                    prefetchOffsets={budgets.network.prefetchOffsets}
                   />
                 );
               })()}
@@ -967,9 +977,10 @@ export function CinematicFilmExperience() {
                     progress={bridgeProgress}
                     visible={bridgeVisible}
                     preload={perfReady && bridgePreload}
-                    maxCache={perfProfile.maxCachePerBridge}
-                    globalBudget={perfProfile.globalBridgeBudget}
-                    prefetchOffsets={perfProfile.prefetchOffsets}
+                    maxCache={budgets.memory.maxCachePerBridge}
+                    maxDecodedBytes={budgets.memory.maxDecodedBytes}
+                    maxConcurrentRequests={budgets.network.maxConcurrentRequests}
+                    prefetchOffsets={budgets.network.prefetchOffsets}
                   />
                 );
               })()}
@@ -988,9 +999,10 @@ export function CinematicFilmExperience() {
                     progress={bridgeProgress}
                     visible={bridgeVisible}
                     preload={perfReady && bridgePreload}
-                    maxCache={perfProfile.maxCachePerBridge}
-                    globalBudget={perfProfile.globalBridgeBudget}
-                    prefetchOffsets={perfProfile.prefetchOffsets}
+                    maxCache={budgets.memory.maxCachePerBridge}
+                    maxDecodedBytes={budgets.memory.maxDecodedBytes}
+                    maxConcurrentRequests={budgets.network.maxConcurrentRequests}
+                    prefetchOffsets={budgets.network.prefetchOffsets}
                   />
                 );
               })()}

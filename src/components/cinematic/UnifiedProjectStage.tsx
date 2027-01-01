@@ -5,13 +5,16 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 
+import { GPU_BUDGETS, type GpuBudget } from "@/lib/performanceProfile";
+import { AdaptiveQualityController } from "@/lib/adaptiveQuality";
+
 export interface UnifiedStageProps {
   /** 0.0 -> 1.0 local progress across all 7 projects (0..1/7 QueueFree, 1/7..2/7 ParityX, ... 6/7..1 OrganBridge) */
   stageProgress: number;
   /** Whether the stage is currently visible in the viewport */
   active: boolean;
-  /** Adaptive WebGL devicePixelRatio cap (1.5 desktop, 1.25 mobile, 1.0 low-power) */
-  maxPixelRatio?: number;
+  /** Adaptive GPU rendering budget (independent from network speed!) */
+  gpuBudget?: GpuBudget;
 }
 
 function createStudioEnv(renderer: THREE.WebGLRenderer) {
@@ -156,7 +159,7 @@ const smoothstepFloat = (e0: number, e1: number, x: number) => {
 export function UnifiedProjectStage({
   stageProgress,
   active,
-  maxPixelRatio = 1.5,
+  gpuBudget = GPU_BUDGETS.high,
 }: UnifiedStageProps) {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const webglHostRef = useRef<HTMLDivElement | null>(null);
@@ -164,8 +167,8 @@ export function UnifiedProjectStage({
 
   const stateRef = useRef({ stageProgress, active });
   stateRef.current = { stageProgress, active };
-  const maxDprRef = useRef(maxPixelRatio);
-  maxDprRef.current = maxPixelRatio;
+  const gpuRef = useRef<GpuBudget>(gpuBudget);
+  gpuRef.current = gpuBudget;
 
   // 1. SINGLE PERSISTENT WEBGL RENDERER (Pre-bakes QueueFree OPD + TurbofanGuard PBR once at mount)
   useEffect(() => {
@@ -207,7 +210,19 @@ export function UnifiedProjectStage({
     };
     renderer.domElement.addEventListener("webglcontextlost", onContextLost, false);
     renderer.domElement.addEventListener("webglcontextrestored", onContextRestored, false);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDprRef.current));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, gpuRef.current.maxPixelRatio));
+    const qualityController = new AdaptiveQualityController(gpuRef.current.tier);
+    let lastAppliedDpr = Math.min(window.devicePixelRatio || 1, gpuRef.current.maxPixelRatio);
+    const unsubQuality = qualityController.subscribe((nextTier) => {
+      const nextGpu = GPU_BUDGETS[nextTier];
+      gpuRef.current = nextGpu;
+      const targetDpr = Math.min(window.devicePixelRatio || 1, nextGpu.maxPixelRatio);
+      if (Math.abs(targetDpr - lastAppliedDpr) > 0.01) {
+        lastAppliedDpr = targetDpr;
+        renderer.setPixelRatio(targetDpr);
+        renderer.setSize(el.clientWidth || w, el.clientHeight || h);
+      }
+    });
     renderer.setSize(w, h);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.35;
@@ -1070,7 +1085,13 @@ export function UnifiedProjectStage({
     const tick = () => {
       if (disposed) return;
       rafId = requestAnimationFrame(tick);
-      if (document.hidden || !stateRef.current.active) return;
+      if (document.hidden || !stateRef.current.active) {
+        qualityController.resetClock();
+        return;
+      }
+      qualityController.sampleFrame(performance.now());
+      // Dynamically adjust particle draw count without rebuilding geometry
+      airGeo.setDrawRange(0, Math.round(airCount * gpuRef.current.particleScale));
 
       const sp = stateRef.current.stageProgress;
       const idxF = sp * 7; // 0..1 QueueFree, 1..2 ParityX, 2..3 LoanTrack, 3..4 Turbofan, 4..5 ReadLips, 5..6 FoodBiz, 6..7 OrganBridge
@@ -1714,6 +1735,7 @@ export function UnifiedProjectStage({
       disposed = true;
       cancelAnimationFrame(rafId);
       ro.disconnect();
+      unsubQuality();
       renderer.domElement.removeEventListener("webglcontextlost", onContextLost);
       renderer.domElement.removeEventListener("webglcontextrestored", onContextRestored);
       disposables.forEach((d) => d.dispose());

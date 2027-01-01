@@ -1,40 +1,61 @@
 type EvictCallback = () => boolean;
 
-interface BridgeSlot {
+export type AnimationResourceKind = "about" | "bridge";
+
+interface AnimationSlot {
   id: string;
-  getSize: () => number;
+  kind: AnimationResourceKind;
+  getBytes: () => number;
+  getCount: () => number;
   isVisible: () => boolean;
   evictOne: EvictCallback;
 }
 
-const slots = new Map<string, BridgeSlot>();
+const slots = new Map<string, AnimationSlot>();
 
-export function registerBridgeSlot(slot: BridgeSlot): () => void {
+export function estimateImageDecodedBytes(img: HTMLImageElement, fallbackW = 960, fallbackH = 540): number {
+  const w = img.naturalWidth || fallbackW;
+  const h = img.naturalHeight || fallbackH;
+  return w * h * 4;
+}
+
+export function registerAnimationSlot(slot: AnimationSlot): () => void {
   slots.set(slot.id, slot);
   return () => {
     slots.delete(slot.id);
   };
 }
 
-export function getTotalDecodedBridgeFrames(): number {
+export function getTotalDecodedAnimationBytes(): number {
   let total = 0;
   for (const s of slots.values()) {
-    total += s.getSize();
+    total += s.getBytes();
+  }
+  return total;
+}
+
+export function getTotalDecodedAnimationFrames(): number {
+  let total = 0;
+  for (const s of slots.values()) {
+    total += s.getCount();
   }
   return total;
 }
 
 /**
- * Enforces a strict shared decoded-bitmap budget across ALL mounted TransitionBridgeOverlay
- * instances. Always evicts from non-visible bridges first so the active seam never flickers.
+ * Unified byte-based decoded memory manager across About Me AND all 6 transition bridges.
+ * Eviction order:
+ *   1. Hidden / preload-only slots (never interrupts visible playback)
+ *   2. Other non-active visible slots (rare)
+ *   3. Active slot's non-protected LRU frame
  */
-export function enforceGlobalBridgeBudget(globalBudget: number, activeId: string): void {
-  let guard = 64;
-  while (getTotalDecodedBridgeFrames() > globalBudget && guard-- > 0) {
+export function enforceGlobalAnimationBudget(maxDecodedBytes: number, activeId: string): void {
+  let guard = 128;
+  while (getTotalDecodedAnimationBytes() > maxDecodedBytes && guard-- > 0) {
     let evicted = false;
-    // Pass 1: Evict from hidden (preload-only) bridges first
+
     for (const [id, slot] of slots.entries()) {
-      if (id !== activeId && !slot.isVisible() && slot.getSize() > 0) {
+      if (id !== activeId && !slot.isVisible() && slot.getCount() > 0) {
         if (slot.evictOne()) {
           evicted = true;
           break;
@@ -42,9 +63,9 @@ export function enforceGlobalBridgeBudget(globalBudget: number, activeId: string
       }
     }
     if (evicted) continue;
-    // Pass 2: Evict from any other bridge with frames beyond boundary pair
+
     for (const [id, slot] of slots.entries()) {
-      if (id !== activeId && slot.getSize() > 0) {
+      if (id !== activeId && slot.getCount() > 0) {
         if (slot.evictOne()) {
           evicted = true;
           break;
@@ -52,7 +73,7 @@ export function enforceGlobalBridgeBudget(globalBudget: number, activeId: string
       }
     }
     if (evicted) continue;
-    // Pass 3: Finally trim active bridge if still over budget
+
     const activeSlot = slots.get(activeId);
     if (activeSlot && activeSlot.evictOne()) {
       continue;

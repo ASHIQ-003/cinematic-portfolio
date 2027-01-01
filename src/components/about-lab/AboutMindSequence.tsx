@@ -1,6 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import {
+  enforceGlobalAnimationBudget,
+  estimateImageDecodedBytes,
+  registerAnimationSlot,
+} from "@/lib/frameBudget";
 
 interface AboutMindSequenceProps {
   /** 0.0 -> 1.0 deterministic scroll progress across the native 24 FPS Cycles frames */
@@ -12,6 +17,8 @@ interface AboutMindSequenceProps {
   basePath?: string;
   /** Maximum decoded RGBA frames kept in memory (12 * ~8.29 MB ≈ 99.5 MB at 1080p) */
   maxCache?: number;
+  /** Unified global byte budget shared across About Me + all 6 transition bridges */
+  maxDecodedBytes?: number;
   onStats?: (cached: number, total: number, frameIdx: number) => void;
 }
 
@@ -23,6 +30,7 @@ export function AboutMindSequence({
   frameCount = 720,
   basePath = "/about-seq",
   maxCache = 12,
+  maxDecodedBytes = 240 * 1024 * 1024,
   onStats,
 }: AboutMindSequenceProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -62,24 +70,47 @@ export function AboutMindSequence({
       return img;
     };
 
+    const evictOne = (protectIdx: number): boolean => {
+      let victimKey: number | null = null;
+      for (const k of cache.keys()) {
+        if (k !== protectIdx) {
+          victimKey = k;
+          break;
+        }
+      }
+      if (victimKey === null) return false;
+      const victim = cache.get(victimKey);
+      if (victim) {
+        victim.onload = null;
+        victim.onerror = null;
+        victim.src = "";
+      }
+      cache.delete(victimKey);
+      return true;
+    };
+
+    const getBytes = (): number => {
+      let total = 0;
+      for (const img of cache.values()) {
+        total += estimateImageDecodedBytes(img);
+      }
+      return total;
+    };
+
+    const unregisterSlot = registerAnimationSlot({
+      id: `about:${basePath}`,
+      kind: "about",
+      getBytes,
+      getCount: () => cache.size,
+      isVisible: () => active,
+      evictOne: () => evictOne(Math.round(progRef.current * (frameCount - 1))),
+    });
+
     const evictIfNeeded = (protectIdx: number) => {
       while (cache.size > maxCache) {
-        let victimKey: number | null = null;
-        for (const k of cache.keys()) {
-          if (k !== protectIdx) {
-            victimKey = k;
-            break;
-          }
-        }
-        if (victimKey === null) break;
-        const victim = cache.get(victimKey);
-        if (victim) {
-          victim.onload = null;
-          victim.onerror = null;
-          victim.src = "";
-        }
-        cache.delete(victimKey);
+        if (!evictOne(protectIdx)) break;
       }
+      enforceGlobalAnimationBudget(maxDecodedBytes, `about:${basePath}`);
     };
 
     const loadFrame = (idx: number, currentIdx: number) => {
@@ -220,6 +251,7 @@ export function AboutMindSequence({
       cancelled = true;
       cancelAnimationFrame(rafId);
       ro.disconnect();
+      unregisterSlot();
       for (const img of cache.values()) {
         img.onload = null;
         img.onerror = null;
@@ -228,7 +260,7 @@ export function AboutMindSequence({
       cache.clear();
       inFlight.clear();
     };
-  }, [active, basePath, frameCount, maxCache]);
+  }, [active, basePath, frameCount, maxCache, maxDecodedBytes]);
 
   return (
     <div className="relative h-full w-full bg-[#040406]">
