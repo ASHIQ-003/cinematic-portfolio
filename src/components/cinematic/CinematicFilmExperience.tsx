@@ -855,7 +855,7 @@ export function CinematicFilmExperience() {
                   <p className="font-mono text-[10px] font-semibold tracking-[0.22em] text-[#ff3b1d] uppercase">
                     03 / FROM MIND TO SYSTEMS
                   </p>
-                  <h2 className="text-metallic mt-2 font-display text-4xl leading-[0.94] font-extrabold tracking-tight uppercase sm:text-6xl">
+                  <h2 className="mt-2 font-display text-4xl leading-[0.94] font-extrabold tracking-tight text-[#f5f5f5] uppercase sm:text-6xl">
                     {PORTFOLIO.intro.heading}
                   </h2>
                   <p className="mt-4 max-w-md text-sm leading-relaxed text-zinc-200 sm:text-base">
@@ -1180,7 +1180,7 @@ export function CinematicFilmExperience() {
                     <p className="font-mono text-[10px] tracking-[0.18em] text-[#ff3b1d] uppercase">
                       ACT IV // {PORTFOLIO.journey.eyebrow}
                     </p>
-                    <h2 className="text-metallic mt-1 font-display text-3xl font-extrabold uppercase sm:text-5xl">
+                    <h2 className="mt-1 font-display text-3xl font-extrabold text-[#f5f5f5] uppercase sm:text-5xl">
                       {PORTFOLIO.journey.heading}
                     </h2>
                   </div>
@@ -1270,7 +1270,7 @@ export function CinematicFilmExperience() {
                   <h2 className="mt-3 flex flex-wrap items-baseline font-display text-[clamp(2.5rem,7.2vw,6.4rem)] leading-[0.92] font-extrabold tracking-[-0.04em] uppercase">
                     <span className="inline-flex overflow-hidden">
                       <span
-                        className="text-metallic inline-block"
+                        className="inline-block text-[#f5f5f5]"
                         style={{
                           opacity: nameReveal,
                           transform: `translate3d(${(1 - nameReveal) * 28}%, 0, 0)`,
@@ -1289,7 +1289,7 @@ export function CinematicFilmExperience() {
                         I
                       </span>
                       <span
-                        className="text-metallic inline-block"
+                        className="inline-block text-[#f5f5f5]"
                         style={{
                           opacity: nameReveal,
                           transform: `translate3d(${(1 - nameReveal) * -28}%, 0, 0)`,
@@ -1300,7 +1300,7 @@ export function CinematicFilmExperience() {
                       </span>
                     </span>
                     <span
-                      className="text-metallic ml-3 inline-block sm:ml-5"
+                      className="ml-3 inline-block text-[#f5f5f5] sm:ml-5"
                       style={{
                         opacity: surnameReveal,
                         transform: `translate3d(0, ${(1 - surnameReveal) * 22}px, 0)`,

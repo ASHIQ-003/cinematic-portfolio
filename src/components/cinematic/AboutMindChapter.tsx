@@ -149,7 +149,7 @@ export function AboutMindChapter({
           let transform = `translate3d(${(1 - w) * -28}px, ${(1 - w) * 16}px, 0) scale(${0.96 + w * 0.04})`;
           let clipPath = `inset(0 ${(1 - w) * 12}% 0 0)`;
           let titleClass = "text-3xl sm:text-5xl lg:text-6xl";
-          let titleColorClass = "text-metallic";
+          let titleColorClass = "text-[#f5f5f5]";
           let scrimEl: React.ReactNode = null;
 
           if (ch.layout === "right-mid") {

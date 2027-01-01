@@ -164,7 +164,7 @@ export function BehindTheEngineering({ localProgress }: BehindTheEngineeringProp
               transform: `translate3d(0, ${(1 - s1) * 24}px, 0)`,
             }}
           >
-            <h2 className="text-metallic font-display text-4xl leading-[0.94] font-extrabold tracking-tight uppercase sm:text-6xl">
+            <h2 className="font-display text-4xl leading-[0.94] font-extrabold tracking-tight text-[#f5f5f5] uppercase sm:text-6xl">
               More than code.
               <br />
               A drive to build.
@@ -198,7 +198,7 @@ export function BehindTheEngineering({ localProgress }: BehindTheEngineeringProp
               transform: `translate3d(0, ${(1 - s2) * 20}px, 0)`,
             }}
           >
-            <h2 className="text-metallic font-display text-3xl leading-[0.96] font-extrabold tracking-tight uppercase sm:text-5xl">
+            <h2 className="font-display text-3xl leading-[0.96] font-extrabold tracking-tight text-[#f5f5f5] uppercase sm:text-5xl">
               Built through curiosity &amp; real pressure.
             </h2>
             <div className="mt-7 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -235,7 +235,7 @@ export function BehindTheEngineering({ localProgress }: BehindTheEngineeringProp
             }}
           >
             <div>
-              <h2 className="text-metallic font-display text-3xl leading-[0.95] font-extrabold tracking-tight uppercase sm:text-5xl">
+              <h2 className="font-display text-3xl leading-[0.95] font-extrabold tracking-tight text-[#f5f5f5] uppercase sm:text-5xl">
                 Across disciplines, one mindset.
               </h2>
               <p className="mt-3 text-xs leading-relaxed text-zinc-300 sm:text-sm">
@@ -370,7 +370,7 @@ export function BehindTheEngineering({ localProgress }: BehindTheEngineeringProp
             <p className="font-mono text-[10px] font-semibold tracking-[0.22em] text-[#ff3b1d] uppercase">
               THE VISION
             </p>
-            <h2 className="text-metallic mt-3 font-display text-4xl leading-[0.96] font-extrabold tracking-tight uppercase sm:text-6xl">
+            <h2 className="mt-3 font-display text-4xl leading-[0.96] font-extrabold tracking-tight text-[#f5f5f5] uppercase sm:text-6xl">
               Technology that matters beyond the screen.
             </h2>
             <p className="mx-auto mt-5 max-w-xl text-sm leading-relaxed text-zinc-200 sm:text-base">

@@ -43,7 +43,7 @@ export function EngineeringArchive({ onOpenCaseStudy }: EngineeringArchiveProps)
           <p className="font-mono text-[10px] tracking-[0.2em] text-[#ff3b1d] uppercase">
             CURATED ENGINEERING INDEX · {ENGINEERING_ARCHIVE.length} PROJECTS
           </p>
-          <h2 className="text-metallic mt-0.5 font-display text-2xl leading-none font-extrabold tracking-tight uppercase sm:text-4xl">
+          <h2 className="mt-0.5 font-display text-2xl leading-none font-extrabold tracking-tight text-[#f5f5f5] uppercase sm:text-4xl">
             Everything I&apos;ve Built.
           </h2>
         </div>
@@ -228,7 +228,7 @@ export function EngineeringArchive({ onOpenCaseStudy }: EngineeringArchiveProps)
                 </span>
               </div>
 
-              <h3 className="text-metallic mt-1.5 font-display text-xl leading-tight font-extrabold uppercase sm:text-2xl">
+              <h3 className="mt-1.5 font-display text-xl leading-tight font-extrabold text-[#f5f5f5] uppercase sm:text-2xl">
                 {activeItem.title}
               </h3>
               <p className="mt-0.5 font-mono text-[9px] tracking-[0.1em] text-zinc-400 uppercase">
