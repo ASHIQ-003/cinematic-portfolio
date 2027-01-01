@@ -109,6 +109,10 @@ interface AboutMindChapterProps {
   maxCache?: number;
   /** Unified global byte budget shared across About Me + all 6 transition bridges */
   maxDecodedBytes?: number;
+  /** Cap 2D backing canvas DPR */
+  maxCanvasDpr?: number;
+  /** Frame-draw pacing cap (0 = uncapped native, 30 = steady 30 FPS mobile pacing) */
+  targetFps?: number;
 }
 
 export function AboutMindChapter({
@@ -117,6 +121,8 @@ export function AboutMindChapter({
   basePath = "/about-seq",
   maxCache = MAX_CACHE,
   maxDecodedBytes = 240 * 1024 * 1024,
+  maxCanvasDpr = 2,
+  targetFps = 0,
 }: AboutMindChapterProps) {
   const p = clamp01(localProgress);
 
@@ -141,6 +147,8 @@ export function AboutMindChapter({
           basePath={basePath}
           maxCache={maxCache}
           maxDecodedBytes={maxDecodedBytes}
+          maxCanvasDpr={maxCanvasDpr}
+          targetFps={targetFps}
         />
       </div>
 

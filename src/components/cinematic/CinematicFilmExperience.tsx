@@ -29,6 +29,7 @@ import { CaseStudyModal } from "./CaseStudyModal";
 import { EngineeringArchive } from "./EngineeringArchive";
 import { TransitionBridgeOverlay } from "./TransitionBridgeOverlay";
 import { UnifiedProjectStage } from "./UnifiedProjectStage";
+import { PerfDebugHud } from "./PerfDebugHud";
 import {
   getPlaybackRate,
   getSegmentAt,
@@ -102,6 +103,8 @@ export function CinematicFilmExperience() {
   const useMobileAssets = budgets.network.assetTier === "540p";
   const bridgeRoot = useMobileAssets ? "/bridges-mobile" : "/bridges";
   const aboutRoot = useMobileAssets ? "/about-seq-mobile" : "/about-seq";
+  const mobileCanvasDpr = budgets.gpu.tier === "high" ? 2 : 1;
+  const mobileTargetFps = budgets.gpu.tier === "high" ? 0 : 30;
   const wasAutoPlayingRef = useRef(false);
   const archivePausedRef = useRef(false);
   // Independent float64 playback accumulator prevents subpixel scroll rounding stalls at 60/120/144 Hz
@@ -805,6 +808,8 @@ export function CinematicFilmExperience() {
               basePath={aboutRoot}
               maxCache={budgets.memory.aboutMaxCache}
               maxDecodedBytes={budgets.memory.maxDecodedBytes}
+              maxCanvasDpr={mobileCanvasDpr}
+              targetFps={mobileTargetFps}
             />
           </div>
 
@@ -893,6 +898,8 @@ export function CinematicFilmExperience() {
                     maxDecodedBytes={budgets.memory.maxDecodedBytes}
                     maxConcurrentRequests={budgets.network.maxConcurrentRequests}
                     prefetchOffsets={budgets.network.prefetchOffsets}
+                    maxCanvasDpr={mobileCanvasDpr}
+                    targetFps={mobileTargetFps}
                   />
                 );
               })()}
@@ -915,6 +922,8 @@ export function CinematicFilmExperience() {
                     maxDecodedBytes={budgets.memory.maxDecodedBytes}
                     maxConcurrentRequests={budgets.network.maxConcurrentRequests}
                     prefetchOffsets={budgets.network.prefetchOffsets}
+                    maxCanvasDpr={mobileCanvasDpr}
+                    targetFps={mobileTargetFps}
                   />
                 );
               })()}
@@ -937,6 +946,8 @@ export function CinematicFilmExperience() {
                     maxDecodedBytes={budgets.memory.maxDecodedBytes}
                     maxConcurrentRequests={budgets.network.maxConcurrentRequests}
                     prefetchOffsets={budgets.network.prefetchOffsets}
+                    maxCanvasDpr={mobileCanvasDpr}
+                    targetFps={mobileTargetFps}
                   />
                 );
               })()}
@@ -959,6 +970,8 @@ export function CinematicFilmExperience() {
                     maxDecodedBytes={budgets.memory.maxDecodedBytes}
                     maxConcurrentRequests={budgets.network.maxConcurrentRequests}
                     prefetchOffsets={budgets.network.prefetchOffsets}
+                    maxCanvasDpr={mobileCanvasDpr}
+                    targetFps={mobileTargetFps}
                   />
                 );
               })()}
@@ -981,6 +994,8 @@ export function CinematicFilmExperience() {
                     maxDecodedBytes={budgets.memory.maxDecodedBytes}
                     maxConcurrentRequests={budgets.network.maxConcurrentRequests}
                     prefetchOffsets={budgets.network.prefetchOffsets}
+                    maxCanvasDpr={mobileCanvasDpr}
+                    targetFps={mobileTargetFps}
                   />
                 );
               })()}
@@ -1003,6 +1018,8 @@ export function CinematicFilmExperience() {
                     maxDecodedBytes={budgets.memory.maxDecodedBytes}
                     maxConcurrentRequests={budgets.network.maxConcurrentRequests}
                     prefetchOffsets={budgets.network.prefetchOffsets}
+                    maxCanvasDpr={mobileCanvasDpr}
+                    targetFps={mobileTargetFps}
                   />
                 );
               })()}
@@ -1374,6 +1391,15 @@ export function CinematicFilmExperience() {
           </div>
         </div>
       </div>
+
+      <PerfDebugHud
+        chapterLabel={getSegmentAt(progress).id.toUpperCase()}
+        progress={progress}
+        gpuTier={budgets.gpu.tier}
+        netTier={budgets.network.tier}
+        assetTier={budgets.network.assetTier}
+        targetFps={mobileTargetFps}
+      />
 
       {/* Global Case Study Modal (Accessible for ALL 15 projects from both 3D chapters & Engineering Archive) */}
       {caseStudyOpen && (() => {

@@ -26,6 +26,10 @@ interface TransitionBridgeOverlayProps {
   maxConcurrentRequests?: number;
   /** Adaptive lookahead offsets around the active frame */
   prefetchOffsets?: number[];
+  /** Cap 2D backing canvas DPR (1.0 on mobile saves 4x fill-rate on 3x DPR phones) */
+  maxCanvasDpr?: number;
+  /** Frame-draw pacing cap (0 = uncapped native, 30 = steady 30 FPS mobile pacing) */
+  targetFps?: number;
 }
 
 const DEFAULT_PREFETCH = [1, -1, 2, -2, 3, -3, 4];
@@ -41,6 +45,8 @@ export function TransitionBridgeOverlay({
   maxDecodedBytes = 240 * 1024 * 1024,
   maxConcurrentRequests = 4,
   prefetchOffsets = DEFAULT_PREFETCH,
+  maxCanvasDpr = 2,
+  targetFps = 0,
 }: TransitionBridgeOverlayProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const progRef = useRef(progress);
@@ -165,7 +171,7 @@ export function TransitionBridgeOverlay({
     };
 
     const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, maxCanvasDpr);
       const w = canvas.clientWidth || window.innerWidth;
       const h = canvas.clientHeight || window.innerHeight;
       canvas.width = Math.round(w * dpr);
@@ -179,14 +185,21 @@ export function TransitionBridgeOverlay({
 
     prefetch(Math.max(0, Math.min(frameCount - 1, Math.round(progRef.current * (frameCount - 1)))));
 
-    const tick = () => {
+    const minFrameMs = targetFps > 0 ? 1000 / targetFps : 0;
+    let lastTickMs = 0;
+
+    const tick = (nowMs: number) => {
       if (cancelled) return;
       raf = requestAnimationFrame(tick);
+      if (minFrameMs > 0 && nowMs - lastTickMs < minFrameMs - 1) return;
+      lastTickMs = nowMs;
       const target = Math.max(0, Math.min(frameCount - 1, Math.round(progRef.current * (frameCount - 1))));
       if (target !== lastTargetIdx) {
         lastTargetIdx = target;
         prefetch(target);
       }
+      // Skip expensive drawImage work completely while this bridge is hidden (preload-only)
+      if (!visibleRef.current) return;
       let img = cache.get(target);
       let drawn = target;
       if (!img) {
@@ -234,7 +247,7 @@ export function TransitionBridgeOverlay({
       cache.clear();
       inFlight.clear();
     };
-  }, [basePath, frameCount, maxCache, maxConcurrentRequests, maxDecodedBytes, prefetchOffsets, preload]);
+  }, [basePath, frameCount, maxCache, maxCanvasDpr, maxConcurrentRequests, maxDecodedBytes, prefetchOffsets, preload, targetFps]);
 
   return (
     <canvas

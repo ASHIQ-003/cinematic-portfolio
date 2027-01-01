@@ -1082,14 +1082,20 @@ export function UnifiedProjectStage({
     const tmpRimCol = new THREE.Color();
     const tmpAccCol = new THREE.Color();
 
-    const tick = () => {
+    // Adaptive render pacing: cap WebGL to steady 30 FPS on constrained/mobile GPUs (uncapped on desktop high)
+    let lastRenderMs = 0;
+
+    const tick = (nowMs = performance.now()) => {
       if (disposed) return;
       rafId = requestAnimationFrame(tick);
       if (document.hidden || !stateRef.current.active) {
         qualityController.resetClock();
         return;
       }
-      qualityController.sampleFrame(performance.now());
+      const minIntervalMs = gpuRef.current.tier === "high" ? 0 : 1000 / 30;
+      if (minIntervalMs > 0 && nowMs - lastRenderMs < minIntervalMs - 1) return;
+      lastRenderMs = nowMs;
+      qualityController.sampleFrame(nowMs);
       // Dynamically adjust particle draw count without rebuilding geometry
       airGeo.setDrawRange(0, Math.round(airCount * gpuRef.current.particleScale));
 

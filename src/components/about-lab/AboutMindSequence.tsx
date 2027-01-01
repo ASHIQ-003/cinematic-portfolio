@@ -19,6 +19,10 @@ interface AboutMindSequenceProps {
   maxCache?: number;
   /** Unified global byte budget shared across About Me + all 6 transition bridges */
   maxDecodedBytes?: number;
+  /** Cap 2D backing canvas DPR (1.0 on mobile saves 4x fill-rate on 3x DPR phones) */
+  maxCanvasDpr?: number;
+  /** Frame-draw pacing cap (0 = uncapped native, 30 = steady 30 FPS mobile pacing) */
+  targetFps?: number;
   onStats?: (cached: number, total: number, frameIdx: number) => void;
 }
 
@@ -31,6 +35,8 @@ export function AboutMindSequence({
   basePath = "/about-seq",
   maxCache = 12,
   maxDecodedBytes = 240 * 1024 * 1024,
+  maxCanvasDpr = 2,
+  targetFps = 0,
   onStats,
 }: AboutMindSequenceProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -183,7 +189,7 @@ export function AboutMindSequence({
     };
 
     const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, maxCanvasDpr);
       const w = canvas.clientWidth || window.innerWidth;
       const h = canvas.clientHeight || window.innerHeight;
       canvas.width = Math.round(w * dpr);
@@ -211,9 +217,14 @@ export function AboutMindSequence({
     );
     prefetchWindow(initialIdx);
 
-    const tick = () => {
+    const minFrameMs = targetFps > 0 ? 1000 / targetFps : 0;
+    let lastTickMs = 0;
+
+    const tick = (nowMs = performance.now()) => {
       if (cancelled) return;
       rafId = requestAnimationFrame(tick);
+      if (minFrameMs > 0 && nowMs - lastTickMs < minFrameMs - 1) return;
+      lastTickMs = nowMs;
 
       const targetIdx = Math.max(
         0,
@@ -260,7 +271,7 @@ export function AboutMindSequence({
       cache.clear();
       inFlight.clear();
     };
-  }, [active, basePath, frameCount, maxCache, maxDecodedBytes]);
+  }, [active, basePath, frameCount, maxCache, maxCanvasDpr, maxDecodedBytes, targetFps]);
 
   return (
     <div className="relative h-full w-full bg-[#040406]">
